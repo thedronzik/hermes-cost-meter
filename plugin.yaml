@@ -1,0 +1,12 @@
+name: hermes-cost-meter
+version: 2.0.0
+description: DeepSeek spend for the Hermes desktop — session cost, per-answer price, peak/off-peak timer, and account balance.
+author: thedronzik
+license: MIT
+homepage: https://github.com/thedronzik/hermes-cost-meter
+tags:
+  - cost
+  - usage
+  - deepseek
+  - desktop
+manifest_version: 2

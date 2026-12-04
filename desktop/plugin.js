@@ -1,17 +1,19 @@
 /**
  * hermes-cost-meter — DeepSeek spend for the focused Hermes desktop chat.
  *
- * Shows the session total, the price of every answer, and the DeepSeek
- * peak / off-peak window with a live countdown bar. Prices are shown in the
- * currency of your DeepSeek balance (CNY by default, USD optional), converted
- * from the token-priced USD estimate at the current rate.
+ * Shows the session total, the price of every answer, the DeepSeek peak /
+ * off-peak window with a live countdown bar, and (when the agent half is
+ * loaded) the exact lifetime cost and account balance from the backend.
+ * Prices are shown in USD, CNY or RUB, converted from the token-priced USD
+ * estimate at the current FX rate (refreshed every 6 hours).
  *
  * Surfaces:
- *   statusBar.right — session ≈ · last answer, popover with balance + settings
+ *   statusBar.right — session · last answer, popover with balance + settings
  *   statusBar.right — peak / off-peak chip with a progress bar
  *   composer.top    — per-answer strip after each reply (click → history)
  *   palette         — "DeepSeek spend" toast
  *
+ * Languages: ru / zh / en, following the app's <html lang>.
  * Plain ESM, loaded uncompiled: UI is jsx() calls, not JSX syntax.
  */
 
@@ -45,6 +47,7 @@ const LOCALES = {
   ru: {
     title: 'Расход DeepSeek',
     session: 'Сессия (с открытия)',
+    sessionLifetime: 'Сессия (всего)',
     prompt: 'Последний ответ',
     promptLive: 'Текущий ответ',
     tokens: 'Токены',
@@ -55,17 +58,11 @@ const LOCALES = {
     none: 'Пока нет данных — отправьте сообщение.',
     empty: '—',
     estimate: '≈ оценка по токенам, тариф DeepSeek.',
-    rateOff: 'Тариф (off-peak), за 1M: вход $0.15 · выход $0.60 · кэш $0.003',
-    ratePeak: 'Тариф (пик ×2), за 1M: вход $0.30 · выход $1.20 · кэш $0.006',
-    rateProOff: 'Тариф (off-peak), за 1M: вход $0.66 · выход $1.98 · кэш $0.022',
-    rateProPeak: 'Тариф (пик ×2), за 1M: вход $1.32 · выход $3.96 · кэш $0.044',
-    noPricing: 'Тариф для этой модели неизвестен — показаны только токены.',
     chipTip: 'Расход DeepSeek: сессия · последний ответ',
     lifetime: 'Итог по всей сессии — колонка Cost в списке сессий.',
     peak: 'пик',
     offPeak: 'off-peak',
     peakTip: 'Пиковые часы DeepSeek: пн–пт 09:00–12:00 и 14:00–18:00 (Пекин), тариф ×2.',
-    untilSwitch: 'Смена тарифа через',
     nextPeak: 'До пиковых часов',
     nextOffPeak: 'До off-peak',
     schedule: 'Пиковые часы',
@@ -73,7 +70,7 @@ const LOCALES = {
     localNote: 'В пиковые часы тариф DeepSeek ×2, в остальное время — базовый.',
     cabinet: 'Кабинет DeepSeek',
     currency: 'Валюта',
-    rate: 'Курс, ¥ за $',
+    balance: 'Баланс',
     answer: 'Ответ',
     tokensShort: 'ток',
     paletteLine: (session, answer, tier, change, input, cache, output) =>
@@ -84,6 +81,7 @@ const LOCALES = {
   en: {
     title: 'DeepSeek spend',
     session: 'Session (since open)',
+    sessionLifetime: 'Session (total)',
     prompt: 'Last answer',
     promptLive: 'Current answer',
     tokens: 'Tokens',
@@ -94,17 +92,11 @@ const LOCALES = {
     none: 'No data yet — send a message.',
     empty: '—',
     estimate: '≈ estimated from tokens at DeepSeek rates.',
-    rateOff: 'Off-peak rate, per 1M: input $0.15 · output $0.60 · cache $0.003',
-    ratePeak: 'Peak rate (×2), per 1M: input $0.30 · output $1.20 · cache $0.006',
-    rateProOff: 'Off-peak rate, per 1M: input $0.66 · output $1.98 · cache $0.022',
-    rateProPeak: 'Peak rate (×2), per 1M: input $1.32 · output $3.96 · cache $0.044',
-    noPricing: 'No pricing for this model — showing tokens only.',
     chipTip: 'DeepSeek spend: session · last answer',
     lifetime: 'Lifetime total — the Cost column in the session list.',
     peak: 'peak',
     offPeak: 'off-peak',
     peakTip: 'DeepSeek peak hours: Mon–Fri 09:00–12:00 and 14:00–18:00 Beijing time, ×2 rate.',
-    untilSwitch: 'Rate switches in',
     nextPeak: 'Until peak',
     nextOffPeak: 'Until off-peak',
     schedule: 'Peak hours',
@@ -112,28 +104,65 @@ const LOCALES = {
     localNote: 'Peak hours carry DeepSeek’s ×2 rate; all other hours use the base rate.',
     cabinet: 'DeepSeek console',
     currency: 'Currency',
-    rate: 'Rate, ¥ per $',
+    balance: 'Balance',
     answer: 'Answer',
     tokensShort: 'tok',
     paletteLine: (session, answer, tier, change, input, cache, output) =>
       `DeepSeek ≈ session ${session} · answer ${answer} · ${tier}, switches in ${change} · ${input} in / ${cache} cache / ${output} out`,
     history: 'Answer history',
     openHistory: 'Click for answer history'
+  },
+  zh: {
+    title: 'DeepSeek 花费',
+    session: '会话（自打开以来）',
+    sessionLifetime: '会话（总计）',
+    prompt: '上次回复',
+    promptLive: '当前回复',
+    tokens: 'Token',
+    input: '输入',
+    cacheRead: '缓存',
+    output: '输出',
+    calls: 'API 调用',
+    none: '暂无数据 — 发送消息后显示。',
+    empty: '—',
+    estimate: '≈ 按 token 与 DeepSeek 价位估算。',
+    chipTip: 'DeepSeek 花费：会话 · 上次回复',
+    lifetime: '全部会话合计 — 会话列表中的 Cost 列。',
+    peak: '高峰',
+    offPeak: '非高峰',
+    peakTip: 'DeepSeek 高峰时段：周一至周五 09:00–12:00、14:00–18:00（北京时间），价格 ×2。',
+    nextPeak: '距高峰',
+    nextOffPeak: '距非高峰',
+    schedule: '高峰时段',
+    windows: '时段（本地时间）',
+    localNote: '高峰时段 DeepSeek 价格为 ×2，其余时间为基础价。',
+    cabinet: 'DeepSeek 控制台',
+    currency: '货币',
+    balance: '余额',
+    answer: '回复',
+    tokensShort: 'token',
+    paletteLine: (session, answer, tier, change, input, cache, output) =>
+      `DeepSeek ≈ 会话 ${session} · 回复 ${answer} · ${tier}，${change}后切换 · ${input} 输入 / ${cache} 缓存 / ${output} 输出`,
+    history: '回复历史',
+    openHistory: '点击查看回复历史'
   }
 }
 
 // Language resolution: Hermes sets <html lang>, so observe it and pick a
-// bundle. English only for an English UI; everything else gets Russian.
+// bundle. Russian only for a Russian UI, Chinese for a Chinese one; every
+// other language (including English) gets the English default.
 function normalizeLang(value) {
   const lang = String(value || '').toLowerCase()
-  return lang.startsWith('en') ? 'en' : 'ru'
+  if (lang.startsWith('ru')) return 'ru'
+  if (lang.startsWith('zh')) return 'zh'
+  return 'en'
 }
 
-const $appLang = atom(normalizeLang(typeof document === 'undefined' ? 'ru' : document.documentElement.lang))
+const $appLang = atom(normalizeLang(typeof document === 'undefined' ? 'en' : document.documentElement.lang))
 
 function translate(lang, key, ...args) {
-  const table = lang === 'en' ? LOCALES.en : LOCALES.ru
-  const value = table[key] ?? LOCALES.ru[key] ?? key
+  const table = lang === 'ru' ? LOCALES.ru : lang === 'zh' ? LOCALES.zh : LOCALES.en
+  const value = table[key] ?? LOCALES.en[key] ?? key
   return typeof value === 'function' ? value(...args) : String(value)
 }
 
@@ -232,16 +261,14 @@ function peakInfo(now = Date.now()) {
   return { isPeak: inPeak, startAt, switchAt }
 }
 
+const DURATION_UNITS = { ru: ['ч', 'м'], en: ['h', 'm'], zh: ['小时', '分'] }
+
+/** Hours + minutes only — no day rollover, even across a weekend gap. */
 function fmtDuration(ms) {
   if (ms == null || !Number.isFinite(ms) || ms < 0) return '—'
-  const total = Math.max(0, Math.floor(ms / 1000))
-  const days = Math.floor(total / 86_400)
-  const hours = Math.floor((total % 86_400) / 3600)
-  const minutes = Math.floor((total % 3600) / 60)
-  if (days > 0) return `${days}д ${hours}ч`
-  if (hours > 0) return `${hours}ч ${String(minutes).padStart(2, '0')}м`
-  if (minutes > 0) return `${minutes}м`
-  return `${total % 60}с`
+  const [hourUnit, minuteUnit] = DURATION_UNITS[$appLang.get()] || DURATION_UNITS.en
+  const totalMinutes = Math.floor(ms / 60_000)
+  return `${Math.floor(totalMinutes / 60)}${hourUnit} ${String(totalMinutes % 60).padStart(2, '0')}${minuteUnit}`
 }
 
 function localWindows() {
@@ -514,6 +541,73 @@ function TimerBar({ tier, now }) {
   })
 }
 
+function Row({ label, value, big, title }) {
+  return jsxs('div', {
+    className: 'ds-cost-row',
+    children: [
+      jsx('span', { children: label }),
+      jsx('span', big ? { className: 'ds-cost-big', title, children: value } : { title, children: value })
+    ]
+  })
+}
+
+function HistoryList({ items, limit }) {
+  return jsx('div', {
+    className: 'ds-cost-hist',
+    children: items
+      .slice(-limit)
+      .reverse()
+      .map((item, index) =>
+        jsxs(
+          'div',
+          {
+            className: 'ds-cost-hist-row',
+            children: [
+              jsx('span', { children: new Date(item.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }),
+              jsx('span', { children: money(item.usd) })
+            ]
+          },
+          `${item.ts}-${index}`
+        )
+      )
+  })
+}
+
+/**
+ * The agent half's exact totals: lifetime session cost (state.db) and the
+ * account balance. Silent when the backend is not loaded (desktop plugin
+ * installed on its own), so every surface degrades to the local estimate.
+ */
+function useSummary(ctx, sid, open) {
+  const [summary, setSummary] = useState(null)
+  useEffect(() => {
+    if (!ctx.rest || !sid || sid === 'live') return undefined
+    let alive = true
+    ctx
+      .rest(`/summary?session_id=${encodeURIComponent(sid)}`)
+      .then(data => {
+        if (alive) setSummary(data || null)
+      })
+      .catch(() => {
+        if (alive) setSummary(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [sid, open])
+  return summary
+}
+
+/** Balance arrives in its own currency (CNY on DeepSeek); bring it to USD. */
+function balanceUsd(balance) {
+  const total = Number(balance?.total)
+  if (!Number.isFinite(total)) return null
+  const currency = balance.currency || 'CNY'
+  if (currency === 'USD') return total
+  const rate = fxRate(currency)
+  return rate > 0 ? total / rate : null
+}
+
 function CostChip({ ctx }) {
   const t = useT()
   const [open, setOpen] = useState(false)
@@ -523,10 +617,14 @@ function CostChip({ ctx }) {
   const rates = tierRates(ratesFor(model), tier.isPeak)
   reconcileLedger(ctx, sid, usage, busy, model, rates)
   const ledger = ledgerFor(sid)
+  const summary = useSummary(ctx, sid, open)
 
-  const sessionCost = rates && ledger.lastSnap ? ledger.priced : null
+  const lifetimeUsd = summary?.session?.ok ? numberOrNull(summary.session.estimated_cost_usd) : null
+  const sessionCost = lifetimeUsd != null ? lifetimeUsd : rates && ledger.lastSnap ? ledger.priced : null
   const promptCost = rates ? (busy ? numberOrNull(ledger.live) : numberOrNull(ledger.last)) : null
+  const balance = summary?.balance?.ok ? balanceUsd(summary.balance) : null
   const b = buckets(usage)
+  const history = ledger.history || []
 
   const chip = jsxs('button', {
     type: 'button',
@@ -560,32 +658,16 @@ function CostChip({ ctx }) {
                 jsx('span', { className: 'ds-cost-head-model', title: model, children: model })
               ]
             }),
-            jsxs('div', {
-              className: 'ds-cost-row',
-              children: [jsx('span', { children: t('session') }), jsx('span', { className: 'ds-cost-big', children: money(sessionCost) })]
+            jsx(Row, { label: lifetimeUsd != null ? t('sessionLifetime') : t('session'), value: money(sessionCost), big: true }),
+            jsx(Row, { label: busy ? t('promptLive') : t('prompt'), value: money(promptCost), big: true }),
+            balance != null ? jsx(Row, { label: t('balance'), value: money(balance) }) : null,
+            jsx(Row, {
+              label: t('tokens'),
+              value: usage
+                ? `${compact(b.input)} ${t('input')} · ${compact(b.cacheRead)} ${t('cacheRead')} · ${compact(b.output)} ${t('output')}`
+                : t('empty')
             }),
-            jsxs('div', {
-              className: 'ds-cost-row',
-              children: [
-                jsx('span', { children: busy ? t('promptLive') : t('prompt') }),
-                jsx('span', { className: 'ds-cost-big', children: money(promptCost) })
-              ]
-            }),
-            jsxs('div', {
-              className: 'ds-cost-row',
-              children: [
-                jsx('span', { children: t('tokens') }),
-                jsx('span', {
-                  children: usage
-                    ? `${compact(b.input)} ${t('input')} · ${compact(b.cacheRead)} ${t('cacheRead')} · ${compact(b.output)} ${t('output')}`
-                    : t('empty')
-                })
-              ]
-            }),
-            jsxs('div', {
-              className: 'ds-cost-row',
-              children: [jsx('span', { children: t('calls') }), jsx('span', { children: usage ? String(b.calls) : t('empty') })]
-            }),
+            jsx(Row, { label: t('calls'), value: usage ? String(b.calls) : t('empty') }),
             jsx('div', { className: 'ds-cost-muted', children: t('estimate') }),
             jsxs('div', {
               className: 'ds-cost-row',
@@ -612,30 +694,8 @@ function CostChip({ ctx }) {
                 })
               ]
             }),
-            jsx('div', { className: 'ds-cost-muted', children: t('lifetime') }),
-            (ledger.history || []).length
-              ? jsx('div', {
-                  className: 'ds-cost-hist',
-                  children: ledger.history
-                    .slice(-8)
-                    .reverse()
-                    .map((item, index) =>
-                      jsxs(
-                        'div',
-                        {
-                          className: 'ds-cost-hist-row',
-                          children: [
-                            jsx('span', {
-                              children: new Date(item.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                            }),
-                            jsx('span', { children: money(item.usd) })
-                          ]
-                        },
-                        `${item.ts}-${index}`
-                      )
-                    )
-                })
-              : jsx('div', { className: 'ds-cost-muted', children: t('none') })
+            lifetimeUsd == null ? jsx('div', { className: 'ds-cost-muted', children: t('lifetime') }) : null,
+            history.length ? jsx(HistoryList, { items: history, limit: 8 }) : jsx('div', { className: 'ds-cost-muted', children: t('none') })
           ]
         })
       })
@@ -683,18 +743,9 @@ function PeakChip({ ctx }) {
                 jsx('span', { className: 'ds-cost-head-model', children: tier.isPeak ? `${t('peak')} ×2` : t('offPeak') })
               ]
             }),
-            jsxs('div', {
-              className: 'ds-cost-row',
-              children: [
-                jsx('span', { children: tier.isPeak ? t('nextOffPeak') : t('nextPeak') }),
-                jsx('span', { children: fmtDuration(tier.switchAt - now) })
-              ]
-            }),
+            jsx(Row, { label: tier.isPeak ? t('nextOffPeak') : t('nextPeak'), value: fmtDuration(tier.switchAt - now) }),
             jsx(TimerBar, { tier, now }),
-            jsx('div', {
-              className: 'ds-cost-row',
-              children: [jsx('span', { children: t('windows') }), jsx('span', { children: localWindows() })]
-            }),
+            jsx(Row, { label: t('windows'), value: localWindows() }),
             jsx('div', { className: 'ds-cost-muted', children: t('localNote') }),
             jsxs('button', {
               type: 'button',
@@ -757,29 +808,7 @@ function AnswerStrip({ ctx }) {
                 jsx('span', { className: 'ds-cost-head-model', children: model })
               ]
             }),
-            history.length
-              ? jsx('div', {
-                  className: 'ds-cost-hist',
-                  children: history
-                    .slice(-10)
-                    .reverse()
-                    .map((item, index) =>
-                      jsxs(
-                        'div',
-                        {
-                          className: 'ds-cost-hist-row',
-                          children: [
-                            jsx('span', {
-                              children: new Date(item.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                            }),
-                            jsx('span', { children: money(item.usd) })
-                          ]
-                        },
-                        `${item.ts}-${index}`
-                      )
-                    )
-                })
-              : jsx('div', { className: 'ds-cost-muted', children: t('none') })
+            history.length ? jsx(HistoryList, { items: history, limit: 10 }) : jsx('div', { className: 'ds-cost-muted', children: t('none') })
           ]
         })
       })
@@ -798,8 +827,8 @@ export default {
     document.head.append(style)
     ctx.onDispose(() => style.remove())
 
-    // Follow the app language: Russian when Hermes is Russian, English when it
-    // is English, Russian for every other locale (the plugin's default).
+    // Follow the app language: Russian for a Russian Hermes, Chinese for a
+    // Chinese one, English everywhere else (the default).
     const syncLang = () => $appLang.set(normalizeLang(document.documentElement.lang || navigator.language))
     syncLang()
     const languageObserver = new MutationObserver(syncLang)
@@ -824,7 +853,7 @@ export default {
       data: {
         id: `${ID}.show-spend`,
         label: 'DeepSeek spend',
-        keywords: ['deepseek', 'cost', 'spend', 'usage', 'tokens', 'расход', 'пик', 'баланс'],
+        keywords: ['deepseek', 'cost', 'spend', 'usage', 'tokens', 'расход', 'пик', 'баланс', '花费', '余额'],
         run: () => {
           const stored = host.state.focusedStoredSessionId.get()
           const runtime = host.state.focusedSessionId.get()
