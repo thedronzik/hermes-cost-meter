@@ -3,10 +3,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thedronzik/hermes-cost-meter/releases"><img alt="version" src="https://img.shields.io/badge/version-2.0.0-4d6bfe?style=flat-square"></a>
+  <a href="https://github.com/thedronzik/hermes-cost-meter/releases"><img alt="version" src="https://img.shields.io/badge/version-2.0.1-4d6bfe?style=flat-square"></a>
   <img alt="license" src="https://img.shields.io/badge/license-MIT-39d3c3?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6b7fa8?style=flat-square">
   <img alt="hermes" src="https://img.shields.io/badge/Hermes%20Desktop-plugin-8a5cf6?style=flat-square">
+  <a href="CHANGELOG.md"><img alt="changelog" src="https://img.shields.io/badge/changelog-2.0.1-6b7fa8?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -37,15 +38,32 @@ The repo is a **hybrid Hermes plugin** — two halves, one install:
 
 | Half | Where it runs | What it adds |
 |---|---|---|
-| `desktop/plugin.js` | Hermes desktop renderer | Chips, popovers, per-answer strip, FX conversion, peak timer |
+| `desktop/plugin.js` | Hermes desktop renderer | Chips, popovers, per-answer price, FX conversion, peak timer |
 | `__init__.py` + `dashboard/` | Hermes gateway | `/cost` command, exact lifetime session cost from `state.db`, DeepSeek account balance |
 
 The desktop half alone is fully usable: it prices token deltas live. The backend upgrades two numbers — the session row becomes the **true lifetime total** (Hermes' own estimate, not "since open"), and the popover gains the **balance**.
 
+```
+hermes-cost-meter/
+  plugin.yaml              agent-half manifest
+  __init__.py              /cost slash command
+  hcm_core.py              balance, session totals, peak-window math
+  dashboard/               GET /summary and /balance (plugin host API)
+  desktop/plugin.js        the UI, loaded uncompiled
+```
+
 - Peak hours cost 2×; every token delta is priced at the tier in force when it arrived, so a tier switch never rewrites money already spent.
 - Unit rates are Hermes' own official snapshot: `$0.15 / $0.60 / $0.003` per 1M tokens (input / output / cache read); `deepseek-v4-pro` at `$0.66 / $1.98 / $0.022`.
 - Peak = Beijing (UTC+8) weekdays **09:00–12:00** and **14:00–18:00**. Weekends are off-peak.
-- The balance comes from `GET https://api.deepseek.com/user/balance` with `DEEPSEEK_API_KEY` from your Hermes `.env`. No key → the balance row simply stays hidden.
+- The balance comes from `GET https://api.deepseek.com/user/balance` with `DEEPSEEK_API_KEY` from your Hermes `.env`, and the funded currency bucket is picked automatically (CNY on most accounts). No key → the balance row simply stays hidden.
+
+`/cost` looks like this:
+
+```
+DeepSeek · off-peak, смена через 52ч 09м
+Сессия: $0.6655 · 545,886 in · 134,715,392 cache · 299,107 out · 520 вызовов
+Баланс: ¥247.42
+```
 
 ## Install
 
@@ -60,7 +78,7 @@ Then **restart Hermes once** (the backend half loads at gateway start) and make 
 
 Copy the package into `<HERMES_HOME>/plugins/hermes-cost-meter/` (`plugin.yaml`, `__init__.py`, `hcm_core.py`, `dashboard/`, `desktop/`), enable it in `plugins.enabled`, place `desktop/plugin.js` in `<HERMES_HOME>/desktop-plugins/hermes-cost-meter/`, then restart Hermes.
 
-The old one-liners still work and install the desktop half only:
+The one-liners install the desktop half only (no balance, local session total):
 
 ```powershell
 irm https://raw.githubusercontent.com/thedronzik/hermes-cost-meter/main/install.ps1 | iex
@@ -86,14 +104,15 @@ Russian, English and Chinese, following the Hermes UI language automatically:
 - Hermes in **Chinese** → Chinese
 - Anything else (including English) → **English**, the default
 
-All three bundles cover every string — chips, popovers, composer strip, palette toast, `/cost` text. Switching the language in Hermes updates the plugin live.
+All three bundles cover every string — chips, popovers, palette toast, `/cost` text. Switching the language in Hermes updates the plugin live.
 
 ## Notes & limitations
 
-- **Simple interface mode** hides the status bar — the composer strip, `/cost` and the `⌘K` command still work.
+- **Simple interface mode** hides the status bar — `/cost` and the `⌘K` command still work.
 - The per-answer price lives in the status-bar chip (live while streaming, frozen when the turn settles); the full list is in its popover.
 - Time to the next tier switch is shown in **hours and minutes only** — a weekend gap reads `57ч 14м`, never `2д 5ч`.
 - The plugin never talks to DeepSeek except for the balance call, and the API key never leaves the gateway process.
+- Backend numbers appear after the gateway restart; before that the chip falls back to the local estimate silently.
 
 ## Русский
 
