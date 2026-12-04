@@ -10,7 +10,6 @@
  * Surfaces:
  *   statusBar.right — session · last answer, popover with balance + settings
  *   statusBar.right — peak / off-peak chip with a progress bar
- *   composer.top    — per-answer strip after each reply (click → history)
  *   palette         — "DeepSeek spend" toast
  *
  * Languages: ru / zh / en, following the app's <html lang>.
@@ -71,12 +70,8 @@ const LOCALES = {
     cabinet: 'Кабинет DeepSeek',
     currency: 'Валюта',
     balance: 'Баланс',
-    answer: 'Ответ',
-    tokensShort: 'ток',
     paletteLine: (session, answer, tier, change, input, cache, output) =>
       `DeepSeek ≈ сессия ${session} · ответ ${answer} · ${tier}, смена через ${change} · ${input} in / ${cache} cache / ${output} out`,
-    history: 'История ответов',
-    openHistory: 'Нажмите — история ответов'
   },
   en: {
     title: 'DeepSeek spend',
@@ -105,12 +100,8 @@ const LOCALES = {
     cabinet: 'DeepSeek console',
     currency: 'Currency',
     balance: 'Balance',
-    answer: 'Answer',
-    tokensShort: 'tok',
     paletteLine: (session, answer, tier, change, input, cache, output) =>
       `DeepSeek ≈ session ${session} · answer ${answer} · ${tier}, switches in ${change} · ${input} in / ${cache} cache / ${output} out`,
-    history: 'Answer history',
-    openHistory: 'Click for answer history'
   },
   zh: {
     title: 'DeepSeek 花费',
@@ -139,12 +130,8 @@ const LOCALES = {
     cabinet: 'DeepSeek 控制台',
     currency: '货币',
     balance: '余额',
-    answer: '回复',
-    tokensShort: 'token',
     paletteLine: (session, answer, tier, change, input, cache, output) =>
       `DeepSeek ≈ 会话 ${session} · 回复 ${answer} · ${tier}，${change}后切换 · ${input} 输入 / ${cache} 缓存 / ${output} 输出`,
-    history: '回复历史',
-    openHistory: '点击查看回复历史'
   }
 }
 
@@ -216,14 +203,6 @@ const CSS = `
 .ds-cost-hist{margin-top:6px;max-height:120px;overflow-y:auto}
 .ds-cost-hist-row{display:flex;justify-content:space-between;gap:8px;font-size:10px;line-height:17px;color:var(--ui-text-tertiary)}
 .ds-cost-hist-row>span:last-child{color:var(--ui-text-secondary)}
-.ds-answer-strip{display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%;padding:1px 2px 3px;
-  font-size:10.5px;line-height:16px;font-variant-numeric:tabular-nums;color:var(--ui-text-quaternary);
-  background:transparent;border:0;cursor:default;text-align:right}
-.ds-answer-strip[data-clickable=true]{cursor:pointer}
-.ds-answer-strip[data-clickable=true]:hover{color:var(--ui-text-secondary)}
-.ds-answer-strip .ds-answer-price{color:var(--ui-accent);font-weight:600}
-.ds-answer-strip .ds-answer-tag{padding:0 5px;border-radius:999px;background:var(--chrome-action-hover);color:var(--ui-text-tertiary)}
-.ds-answer-strip .ds-answer-tag[data-peak=true]{color:var(--ui-warning,#d97706)}
 `
 
 function ratesFor(model) {
@@ -389,7 +368,7 @@ function compact(n) {
 function ledgerFor(sid) {
   let ledger = ledgers.get(sid)
   if (!ledger) {
-    ledger = { lastSnap: null, priced: 0, live: null, last: null, lastTokens: null, liveTokens: null, history: [], model: '' }
+    ledger = { lastSnap: null, priced: 0, live: null, last: null, history: [], model: '' }
     ledgers.set(sid, ledger)
   }
   return ledger
@@ -401,22 +380,20 @@ function loadLedger(ctx, sid) {
     if (saved && typeof saved === 'object') {
       return {
         last: numberOrNull(saved.last),
-        lastTokens: saved.lastTokens && typeof saved.lastTokens === 'object' ? saved.lastTokens : null,
         history: Array.isArray(saved.history) ? saved.history : []
       }
     }
   } catch {
     /* storage is best-effort */
   }
-  return { last: null, lastTokens: null, history: [] }
+  return { last: null, history: [] }
 }
 
 function saveLedger(ctx, sid, ledger) {
   try {
     ctx.storage.set('ledger:' + sid, {
       last: ledger.last,
-      lastTokens: ledger.lastTokens,
-      history: ledger.history.slice(-30)
+        history: ledger.history.slice(-30)
     })
   } catch {
     /* storage is best-effort */
@@ -431,12 +408,11 @@ function seedLedger(ctx, sid, usage, model, rates) {
   ledger.priced = costOf(usage, rates) || 0
   ledger.model = model
   ledger.last = persisted.last
-  ledger.lastTokens = persisted.lastTokens
   ledger.history = persisted.history
 }
 
-// Fold once per distinct (usage snapshot, busy, model) tuple, so the chip and
-// the composer strip can both call this during render without double-counting.
+// Fold once per distinct (usage snapshot, busy, model) tuple, so every surface
+// can call this during render without double-counting.
 const reconciled = new Map()
 
 function reconcileLedger(ctx, sid, usage, busy, model, rates) {
@@ -475,9 +451,7 @@ function foldDelta(ctx, sid, usage, busy, model, rates, final = false) {
       const answerCost = priceTokens(snap, rates)
       if (answerCost > 0) {
         ledger.last = answerCost
-        ledger.lastTokens = snap
         ledger.live = null
-        ledger.liveTokens = null
         ledger.history = [...(ledger.history || []), { ts: Date.now(), usd: answerCost }].slice(-30)
         saveLedger(ctx, sid, ledger)
       }
@@ -496,15 +470,12 @@ function foldDelta(ctx, sid, usage, busy, model, rates, final = false) {
   if (delta > 1e-9) {
     ledger.priced += delta
     ledger.live = delta
-    ledger.liveTokens = deltaTokens
   }
   // Freeze on the turn's completion frame or the first passive observation
   // after the turn settles (the streamed live value is already right).
   if ((final || !busy) && ledger.live != null) {
     ledger.last = ledger.live
-    ledger.lastTokens = ledger.liveTokens
     ledger.live = null
-    ledger.liveTokens = null
     ledger.history = [...(ledger.history || []), { ts: Date.now(), usd: ledger.last }].slice(-30)
     saveLedger(ctx, sid, ledger)
   }
@@ -765,57 +736,6 @@ function PeakChip({ ctx }) {
   })
 }
 
-function AnswerStrip({ ctx }) {
-  const t = useT()
-  const [open, setOpen] = useState(false)
-  const { busy, usage, model, tier, rates, ledger, sid } = useCostState(ctx)
-
-  const cost = busy ? numberOrNull(ledger.live) : numberOrNull(ledger.last)
-  const tokens = busy ? ledger.liveTokens : ledger.lastTokens
-  if (!usage || !rates || cost == null) return null
-
-  const totalTokens = tokens ? tokens.input + tokens.cacheRead + tokens.output : 0
-  const history = ledger.history || []
-
-  const strip = jsxs('button', {
-    type: 'button',
-    className: 'ds-answer-strip',
-    'data-clickable': history.length ? 'true' : 'false',
-    'aria-label': t('openHistory'),
-    children: [
-      jsx('span', { children: busy ? t('promptLive') : t('answer') }),
-      jsx('span', { className: 'ds-answer-price', children: `≈ ${money(cost)}` }),
-      totalTokens ? jsx('span', { children: `${compact(totalTokens)} ${t('tokensShort')}` }) : null
-    ]
-  })
-
-  return jsx(Popover, {
-    open,
-    onOpenChange: setOpen,
-    children: [
-      jsx(PopoverTrigger, { asChild: true, children: strip }),
-      jsx(PopoverContent, {
-        side: 'top',
-        align: 'end',
-        className: 'ds-cost-panel',
-        'aria-label': t('history'),
-        children: jsxs('div', {
-          children: [
-            jsxs('div', {
-              className: 'ds-cost-head',
-              children: [
-                jsx('span', { className: 'ds-cost-head-title', children: t('history') }),
-                jsx('span', { className: 'ds-cost-head-model', children: model })
-              ]
-            }),
-            history.length ? jsx(HistoryList, { items: history, limit: 10 }) : jsx('div', { className: 'ds-cost-muted', children: t('none') })
-          ]
-        })
-      })
-    ]
-  })
-}
-
 export default {
   id: ID,
   name: 'Hermes Cost Meter',
@@ -845,7 +765,6 @@ export default {
     // resumed tile and the primary chat behave identically.
     ctx.register({ id: 'cost-chip', area: 'statusBar.right', order: 116, render: () => jsx(CostChip, { ctx }) })
     ctx.register({ id: 'peak-chip', area: 'statusBar.right', order: 117, render: () => jsx(PeakChip, { ctx }) })
-    ctx.register({ id: 'answer-strip', area: 'composer.top', render: () => jsx(AnswerStrip, { ctx }) })
 
     ctx.register({
       id: 'show-spend',

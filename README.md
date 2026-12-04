@@ -22,7 +22,6 @@
 |---|---|
 | Status bar | `● ¥4.07 · ¥0.0084` — session spend · last answer |
 | Status bar | `● off-peak 57ч 14м` with a live progress bar — current DeepSeek tier and time to the next switch (amber during peak) |
-| Above the composer | `Ответ ≈ ¥0.0084 · 4.7k ток` after every reply, counting live while the answer streams |
 | Spend popover | Exact session total, last answer, **account balance**, token split, API calls, answer history, currency switch |
 | Peak popover | Current tier, countdown, schedule in your local time, and a link to the DeepSeek console |
 | `/cost` | The same numbers as a chat command (agent half) |
@@ -92,7 +91,7 @@ All three bundles cover every string — chips, popovers, composer strip, palett
 ## Notes & limitations
 
 - **Simple interface mode** hides the status bar — the composer strip, `/cost` and the `⌘K` command still work.
-- The plugin API has no per-assistant-message slot, so the per-answer price is the strip **directly above the composer**, not a badge inside the bubble.
+- The per-answer price lives in the status-bar chip (live while streaming, frozen when the turn settles); the full list is in its popover.
 - Time to the next tier switch is shown in **hours and minutes only** — a weekend gap reads `57ч 14м`, never `2д 5ч`.
 - The plugin never talks to DeepSeek except for the balance call, and the API key never leaves the gateway process.
 
@@ -102,7 +101,6 @@ All three bundles cover every string — chips, popovers, composer strip, palett
 
 - `● ¥4.07 · ¥0.0084` — сессия и последний ответ в статус-баре.
 - `● off-peak 57ч 14м` — текущий тариф с полоской-таймером до смены (часы и минуты, без дней).
-- Над полем ввода после каждого ответа: `Ответ ≈ ¥0.0084 · 4.7k ток`, клик — история ответов.
 - В поповере расхода: **точный расход за всю сессию** (из `state.db`), последний ответ, **баланс**, токены, вызовы, история и переключатель `$ USD / ¥ CNY / ₽ RUB`.
 - В поповере пиковых часов: состояние тарифа, обратный отсчёт, окна в вашем времени и ссылка в кабинет DeepSeek.
 - Команда `/cost` в чате — те же цифры текстом.
