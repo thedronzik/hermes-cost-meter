@@ -227,81 +227,81 @@ def _language() -> str:
     return "en"
 
 
-def _format_duration(seconds: float) -> dict[str, str]:
+_TEXT = {
+    "en": {
+        "session": "Session",
+        "calls": "API calls",
+        "balance": "Balance",
+        "no_data": "no session data",
+        "peak": "peak ×2",
+        "off": "off-peak",
+        "switch": ", switches in {}",
+    },
+    "ru": {
+        "session": "Сессия",
+        "calls": "вызовов",
+        "balance": "Баланс",
+        "no_data": "нет данных о сессии",
+        "peak": "пик ×2",
+        "off": "off-peak",
+        "switch": ", смена через {}",
+    },
+    "zh": {
+        "session": "会话",
+        "calls": "次调用",
+        "balance": "余额",
+        "no_data": "没有会话数据",
+        "peak": "高峰 ×2",
+        "off": "非高峰",
+        "switch": "，{}后切换",
+    },
+}
+
+
+def _duration(seconds: float, language: str) -> str:
+    """Hours + minutes, matching the chip (never days)."""
+    hour_unit, minute_unit = {"ru": ("ч", "м"), "zh": ("小时", "分"), "en": ("h", "m")}[language]
     total = max(0, int(seconds // 60))
-    words = {
-        "ru": ("ч", "м", "меньше минуты"),
-        "zh": ("小时", "分", "不到一分钟"),
-        "en": ("h", "m", "under a minute"),
-    }[_language()]
-    if total <= 0:
-        return {"compact": words[2], "hours": "0", "minutes": "00"}
-    return {
-        "compact": f"{total // 60}{words[0]} {total % 60:02d}{words[1]}",
-        "hours": str(total // 60),
-        "minutes": f"{total % 60:02d}",
-    }
+    return f"{total // 60}{hour_unit} {total % 60:02d}{minute_unit}"
 
 
 def cost_report(raw_args: str = "") -> str:
     """Text behind the /cost slash command."""
     language = _language()
-    symbols = {"CNY": "¥", "USD": "$"}
+    text = _TEXT[language]
+    symbols = {"CNY": "¥", "USD": "$", "RUB": "₽"}
+
     session_id = raw_args.strip() or latest_session_id() or ""
     info = session_cost(session_id)
     balance = fetch_balance()
     tier = peak_state()
 
-    label = {"ru": "DeepSeek", "zh": "DeepSeek", "en": "DeepSeek"}[language]
-    tier_text = {
-        "ru": ("пик ×2" if tier["tier"] == "peak" else "off-peak"),
-        "zh": ("高峰 ×2" if tier["tier"] == "peak" else "非高峰"),
-        "en": ("peak ×2" if tier["tier"] == "peak" else "off-peak"),
-    }[language]
+    switch = ""
     if tier["switch_at"] is not None:
         seconds = (tier["switch_at"] - datetime.now(timezone.utc)).total_seconds()
-        duration = _format_duration(seconds)["compact"]
-        switch = {
-            "ru": f", смена через {duration}",
-            "zh": f"，{duration}后切换",
-            "en": f", switches in {duration}",
-        }[language]
-    else:
-        switch = ""
+        switch = text["switch"].format(_duration(seconds, language))
 
-    lines = [f"{label} · {tier_text}{switch}"]
+    lines = [f"DeepSeek · {text['peak'] if tier['tier'] == 'peak' else text['off']}{switch}"]
+
     if info.get("ok"):
         cost = info.get("actual_cost_usd")
         if cost is None:
             cost = info.get("estimated_cost_usd")
-        tokens = f'{int(info.get("input_tokens") or 0):,} in · ' \
-                 f'{int(info.get("cache_read_tokens") or 0):,} cache · ' \
-                 f'{int(info.get("output_tokens") or 0):,} out'
-        head = {
-            "ru": "Сессия",
-            "zh": "会话",
-            "en": "Session",
-        }[language]
-        calls = {
-            "ru": "вызовов",
-            "zh": "次调用",
-            "en": "API calls",
-        }[language]
-        lines.append(f"{head}: ${float(cost or 0):.4f} · {tokens} · {int(info.get('api_calls') or 0)} {calls}")
+        tokens = (
+            f'{int(info.get("input_tokens") or 0):,} in · '
+            f'{int(info.get("cache_read_tokens") or 0):,} cache · '
+            f'{int(info.get("output_tokens") or 0):,} out'
+        )
+        calls = int(info.get("api_calls") or 0)
+        lines.append(f"{text['session']}: ${float(cost or 0):.4f} · {tokens} · {calls} {text['calls']}")
     else:
-        missing = {
-            "ru": "нет данных о сессии",
-            "zh": "没有会话数据",
-            "en": "no session data",
-        }[language]
-        lines.append(f"{missing}: {info.get('error')}")
+        lines.append(f"{text['no_data']}: {info.get('error')}")
 
     if balance.get("ok"):
-        symbol = symbols.get(balance.get("currency") or "CNY", "")
         total = balance.get("total")
-        head = {"ru": "Баланс", "zh": "余额", "en": "Balance"}[language]
-        lines.append(f"{head}: {symbol}{total:.2f}" if total is not None else f"{head}: —")
+        symbol = symbols.get(balance.get("currency") or "CNY", "")
+        lines.append(f"{text['balance']}: {symbol}{total:.2f}" if total is not None else f"{text['balance']}: —")
     elif balance.get("configured"):
-        head = {"ru": "Баланс", "zh": "余额", "en": "Balance"}[language]
-        lines.append(f"{head}: —")
+        lines.append(f"{text['balance']}: —")
+
     return "\n".join(lines)

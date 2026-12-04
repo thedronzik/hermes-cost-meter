@@ -608,15 +608,20 @@ function balanceUsd(balance) {
   return rate > 0 ? total / rate : null
 }
 
-function CostChip({ ctx }) {
-  const t = useT()
-  const [open, setOpen] = useState(false)
+/** Shared frame for the chip and the strip: focus, tier, rates, ledger. */
+function useCostState(ctx) {
   const now = useNow(20_000)
   const { sid, busy, usage, model } = useFocused()
   const tier = peakInfo(now)
   const rates = tierRates(ratesFor(model), tier.isPeak)
   reconcileLedger(ctx, sid, usage, busy, model, rates)
-  const ledger = ledgerFor(sid)
+  return { now, sid, busy, usage, model, tier, rates, ledger: ledgerFor(sid) }
+}
+
+function CostChip({ ctx }) {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  const { busy, usage, model, tier, rates, ledger, sid } = useCostState(ctx)
   const summary = useSummary(ctx, sid, open)
 
   const lifetimeUsd = summary?.session?.ok ? numberOrNull(summary.session.estimated_cost_usd) : null
@@ -763,12 +768,7 @@ function PeakChip({ ctx }) {
 function AnswerStrip({ ctx }) {
   const t = useT()
   const [open, setOpen] = useState(false)
-  const now = useNow(20_000)
-  const { sid, busy, usage, model } = useFocused()
-  const tier = peakInfo(now)
-  const rates = tierRates(ratesFor(model), tier.isPeak)
-  reconcileLedger(ctx, sid, usage, busy, model, rates)
-  const ledger = ledgerFor(sid)
+  const { busy, usage, model, tier, rates, ledger, sid } = useCostState(ctx)
 
   const cost = busy ? numberOrNull(ledger.live) : numberOrNull(ledger.last)
   const tokens = busy ? ledger.liveTokens : ledger.lastTokens
