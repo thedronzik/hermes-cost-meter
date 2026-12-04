@@ -37,10 +37,9 @@ const PEAK_WINDOWS_MIN = [
   [14 * 60, 18 * 60]
 ]
 const PEAK_MULTIPLIER = 2
-const FALLBACK_CNY_RATE = 6.7
 const CABINET_URL = 'https://platform.deepseek.com/usage'
 
-const DEFAULTS = { currency: 'CNY', rate: null, rateAt: 0, balance: null }
+const DEFAULTS = { currency: 'CNY', fx: null }
 
 const LOCALES = {
   ru: {
@@ -72,8 +71,6 @@ const LOCALES = {
     schedule: 'Пиковые часы',
     windows: 'Окна (ваше время)',
     localNote: 'В пиковые часы тариф DeepSeek ×2, в остальное время — базовый.',
-    balance: 'Баланс DeepSeek',
-    balanceHint: 'Введите баланс в ¥',
     cabinet: 'Кабинет DeepSeek',
     currency: 'Валюта',
     rate: 'Курс, ¥ за $',
@@ -110,8 +107,6 @@ const LOCALES = {
     schedule: 'Peak hours',
     windows: 'Windows (your time)',
     localNote: 'Peak hours carry DeepSeek’s ×2 rate; all other hours use the base rate.',
-    balance: 'DeepSeek balance',
-    balanceHint: 'Enter balance in ¥',
     cabinet: 'DeepSeek console',
     currency: 'Currency',
     rate: 'Rate, ¥ per $',
@@ -163,7 +158,6 @@ const CSS = `
 .ds-link{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin-top:6px;
   padding:4px 6px;font-size:11px;color:var(--ui-accent);background:transparent;border:0;border-radius:4px;cursor:pointer;text-align:left}
 .ds-link:hover{background:var(--chrome-action-hover)}
-.ds-balance{font-size:14px;font-weight:600;color:var(--ui-text-primary)}
 .ds-cost-hist{margin-top:6px;max-height:120px;overflow-y:auto}
 .ds-cost-hist-row{display:flex;justify-content:space-between;gap:8px;font-size:10px;line-height:17px;color:var(--ui-text-tertiary)}
 .ds-cost-hist-row>span:last-child{color:var(--ui-text-secondary)}
@@ -234,19 +228,6 @@ function localWindows() {
   return PEAK_WINDOWS_MIN.map(([from, to]) => `${fmt(from)}–${fmt(to)}`).join(', ')
 }
 
-function normalizeTick(payload) {
-  if (!payload || typeof payload !== 'object') return null
-  if (payload.usage && typeof payload.usage === 'object') return payload.usage
-  const out = {}
-  if ('input_tokens' in payload) out.input = Number(payload.input_tokens) || 0
-  if ('output_tokens' in payload) out.output = Number(payload.output_tokens) || 0
-  if ('prompt_tokens' in payload) out.prompt = Number(payload.prompt_tokens) || 0
-  if ('total_tokens' in payload) out.total = Number(payload.total_tokens) || 0
-  if ('api_calls' in payload) out.calls = Number(payload.api_calls) || 0
-  if (payload.model) out.model = String(payload.model)
-  return Object.keys(out).length ? out : null
-}
-
 function buckets(usage) {
   const output = Math.max(0, Number(usage?.output) || 0)
   const input = Math.max(0, Number(usage?.input) || 0)
@@ -273,14 +254,12 @@ function numberOrNull(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-// Latest cumulative usage per session, fed by gateway events.
-const usageBySession = new Map()
 // Per-session ledger: last snapshot, priced spend, live/last answer, history.
 const ledgers = new Map()
 // Repaint signal for event-driven module state.
 const $tick = atom(0)
 
-// Display settings (currency, rate, balance) — persisted per plugin.
+// Display settings (currency + cached FX rates) — persisted per plugin.
 let settings = { ...DEFAULTS }
 
 function loadSettings(ctx) {
@@ -300,18 +279,24 @@ function saveSettings(ctx) {
   }
 }
 
-function cnyRate() {
-  return Number(settings.rate) > 0 ? Number(settings.rate) : FALLBACK_CNY_RATE
+const SYMBOLS = { USD: '$', CNY: '¥', RUB: '₽' }
+const FX_FALLBACK = { CNY: 6.7, RUB: 80 }
+const FX_TTL_MS = 6 * 3600 * 1000
+
+function fxRate(code) {
+  const rate = Number(settings.fx?.[code])
+  return rate > 0 ? rate : FX_FALLBACK[code] || 1
 }
 
 function toDisplay(usd) {
   if (usd == null || !Number.isFinite(usd)) return null
-  return settings.currency === 'CNY' ? usd * cnyRate() : usd
+  if (settings.currency === 'USD') return usd
+  return usd * fxRate(settings.currency)
 }
 
 function money(usd) {
   const value = toDisplay(usd)
-  const symbol = settings.currency === 'CNY' ? '¥' : '$'
+  const symbol = SYMBOLS[settings.currency] || '$'
   if (value == null) return '—'
   if (value <= 0) return `${symbol}0`
   if (value < 0.001) return symbol + value.toFixed(5)
@@ -319,6 +304,26 @@ function money(usd) {
   if (value < 0.1) return symbol + value.toFixed(3)
   if (value < 100) return symbol + value.toFixed(2)
   return symbol + value.toFixed(value < 10_000 ? 2 : 0)
+}
+
+/** Refresh USD→CNY/RUB once every 6 hours; the oldest value is kept on failure. */
+function refreshFx(ctx, force) {
+  const at = Number(settings.fx?.at) || 0
+  if (!force && Date.now() - at < FX_TTL_MS) return
+  fetch('https://open.er-api.com/v6/latest/USD', { credentials: 'omit' })
+    .then(response => response.json())
+    .then(data => {
+      const cny = Number(data?.rates?.CNY)
+      const rub = Number(data?.rates?.RUB)
+      if (cny > 0 && rub > 0) {
+        settings.fx = { CNY: cny, RUB: rub, at: Date.now() }
+        saveSettings(ctx)
+        $tick.set($tick.get() + 1)
+      }
+    })
+    .catch(() => {
+      /* keep the last known / fallback rates */
+    })
 }
 
 function compact(n) {
@@ -377,8 +382,21 @@ function seedLedger(ctx, sid, usage, model, rates) {
   ledger.history = persisted.history
 }
 
+// Fold once per distinct (usage snapshot, busy, model) tuple, so the chip and
+// the composer strip can both call this during render without double-counting.
+const reconciled = new Map()
+
+function reconcileLedger(ctx, sid, usage, busy, model, rates) {
+  if (!usage) return
+  const previous = reconciled.get(sid)
+  if (previous && previous.usage === usage && previous.busy === busy && previous.model === model) return
+  reconciled.set(sid, { usage, busy, model })
+  seedLedger(ctx, sid, usage, model, rates)
+  foldDelta(ctx, sid, usage, busy, model, rates, false)
+}
+
 /** Price the delta since the last snapshot at the tier in force now. */
-function foldDelta(ctx, sid, usage, busy, model, rates) {
+function foldDelta(ctx, sid, usage, busy, model, rates, final = false) {
   const ledger = ledgerFor(sid)
   const snap = buckets(usage)
   if (!ledger.lastSnap || ledger.model !== model) {
@@ -398,9 +416,21 @@ function foldDelta(ctx, sid, usage, busy, model, rates) {
     return
   }
   if (snap.total < prev.total - 1) {
-    // Rewind or a turn-scoped frame: re-anchor, never rewrite spent money.
-    ledger.lastSnap = snap
-    ledger.live = null
+    // A turn-scoped frame (some completion payloads) or a rewind. On a turn
+    // completion, price it directly as this answer; otherwise just re-anchor.
+    if (final) {
+      const answerCost = priceTokens(snap, rates)
+      if (answerCost > 0) {
+        ledger.last = answerCost
+        ledger.lastTokens = snap
+        ledger.live = null
+        ledger.liveTokens = null
+        ledger.history = [...(ledger.history || []), { ts: Date.now(), usd: answerCost }].slice(-30)
+        saveLedger(ctx, sid, ledger)
+      }
+    } else {
+      ledger.live = null
+    }
     return
   }
   const deltaTokens = {
@@ -415,9 +445,9 @@ function foldDelta(ctx, sid, usage, busy, model, rates) {
     ledger.live = delta
     ledger.liveTokens = deltaTokens
   }
-  // Freeze on the first observation after the turn settles, even when the
-  // final tick carried no new tokens (the streamed live value is already right).
-  if (!busy && ledger.live != null) {
+  // Freeze on the turn's completion frame or the first passive observation
+  // after the turn settles (the streamed live value is already right).
+  if ((final || !busy) && ledger.live != null) {
     ledger.last = ledger.live
     ledger.lastTokens = ledger.liveTokens
     ledger.live = null
@@ -442,12 +472,10 @@ function useFocused() {
   const storedSid = useValue(host.state.focusedStoredSessionId)
   const busy = useValue(host.state.busy)
   const appModel = useValue(host.state.model)
-  const fallbackUsage = useValue(host.state.focusedUsage)
+  const usage = useValue(host.state.focusedUsage)
   const sid = storedSid || runtimeSid || 'live'
-  const usage =
-    (storedSid && usageBySession.get(storedSid)) || (runtimeSid && usageBySession.get(runtimeSid)) || fallbackUsage || null
   const model = usage?.model || appModel || ''
-  return { sid, runtimeSid, storedSid, busy, usage, model }
+  return { sid, runtimeSid, storedSid, busy, usage: usage || null, model }
 }
 
 function TimerBar({ tier, now }) {
@@ -467,7 +495,7 @@ function CostChip({ ctx }) {
   const { sid, busy, usage, model } = useFocused()
   const tier = peakInfo(now)
   const rates = tierRates(ratesFor(model), tier.isPeak)
-  seedLedger(ctx, sid, usage, model, rates)
+  reconcileLedger(ctx, sid, usage, busy, model, rates)
   const ledger = ledgerFor(sid)
 
   const sessionCost = rates && ledger.lastSnap ? ledger.priced : null
@@ -532,120 +560,29 @@ function CostChip({ ctx }) {
               className: 'ds-cost-row',
               children: [jsx('span', { children: t('calls') }), jsx('span', { children: usage ? String(b.calls) : t('empty') })]
             }),
+            jsx('div', { className: 'ds-cost-muted', children: t('estimate') }),
             jsxs('div', {
               className: 'ds-cost-row',
               children: [
-                jsx('span', { children: tier.isPeak ? t('nextOffPeak') : t('nextPeak') }),
-                jsx('span', { children: fmtDuration(tier.switchAt - now) })
-              ]
-            }),
-            jsx(TimerBar, { tier, now }),
-            jsx('div', {
-              className: 'ds-cost-muted',
-              children: rates
-                ? /pro/i.test(model)
-                  ? tier.isPeak ? t('rateProPeak') : t('rateProOff')
-                  : tier.isPeak ? t('ratePeak') : t('rateOff')
-                : t('noPricing')
-            }),
-            jsx('div', { className: 'ds-cost-muted', children: t('estimate') }),
-
-            // Balance + console link
-            jsxs('div', {
-              className: 'ds-cost-div',
-              children: [
+                jsx('span', { children: t('currency') }),
                 jsxs('div', {
-                  className: 'ds-cost-row',
-                  children: [
-                    jsx('span', { children: t('balance') }),
-                    jsx('span', {
-                      className: 'ds-balance',
-                      children: settings.balance == null ? t('empty') : `¥${Number(settings.balance).toFixed(2)}`
-                    })
-                  ]
-                }),
-                jsxs('div', {
-                  className: 'ds-cost-row',
-                  children: [
-                    jsx('span', { children: t('balanceHint') }),
-                    jsx('input', {
-                      className: 'ds-input',
-                      type: 'number',
-                      step: '0.01',
-                      min: '0',
-                      defaultValue: settings.balance ?? '',
-                      onBlur: event => {
-                        const raw = event.target.value
-                        settings.balance = raw === '' ? null : Math.max(0, Number(raw) || 0)
-                        saveSettings(ctx)
-                        $tick.set($tick.get() + 1)
+                  className: 'ds-seg',
+                  children: ['USD', 'CNY', 'RUB'].map(code =>
+                    jsx(
+                      'button',
+                      {
+                        type: 'button',
+                        'data-active': settings.currency === code ? 'true' : 'false',
+                        onClick: () => {
+                          settings.currency = code
+                          saveSettings(ctx)
+                          $tick.set($tick.get() + 1)
+                        },
+                        children: `${SYMBOLS[code]} ${code}`
                       },
-                      onKeyDown: event => {
-                        if (event.key === 'Enter') event.currentTarget.blur()
-                      }
-                    })
-                  ]
-                }),
-                jsxs('div', {
-                  className: 'ds-cost-row',
-                  children: [
-                    jsx('span', { children: t('currency') }),
-                    jsxs('div', {
-                      className: 'ds-seg',
-                      children: ['CNY', 'USD'].map(code =>
-                        jsx(
-                          'button',
-                          {
-                            type: 'button',
-                            'data-active': settings.currency === code ? 'true' : 'false',
-                            onClick: () => {
-                              settings.currency = code
-                              saveSettings(ctx)
-                              $tick.set($tick.get() + 1)
-                            },
-                            children: code === 'CNY' ? '¥ CNY' : '$ USD'
-                          },
-                          code
-                        )
-                      )
-                    })
-                  ]
-                }),
-                settings.currency === 'CNY'
-                  ? jsxs('div', {
-                      className: 'ds-cost-row',
-                      children: [
-                        jsx('span', { children: t('rate') }),
-                        jsx('input', {
-                          className: 'ds-input',
-                          type: 'number',
-                          step: '0.01',
-                          min: '0',
-                          defaultValue: Number(cnyRate().toFixed(4)),
-                          onBlur: event => {
-                            const value = Number(event.target.value)
-                            if (value > 0) {
-                              settings.rate = value
-                              settings.rateAt = Date.now()
-                              saveSettings(ctx)
-                              $tick.set($tick.get() + 1)
-                            }
-                          },
-                          onKeyDown: event => {
-                            if (event.key === 'Enter') event.currentTarget.blur()
-                          }
-                        })
-                      ]
-                    })
-                  : null,
-                jsxs('button', {
-                  type: 'button',
-                  className: 'ds-link',
-                  onClick: () => ctx.os?.openExternal?.(CABINET_URL),
-                  children: [
-                    jsx('span', { children: t('cabinet') }),
-                    jsx('span', { 'aria-hidden': true, children: '↗' })
-                  ]
+                      code
+                    )
+                  )
                 })
               ]
             }),
@@ -680,7 +617,7 @@ function CostChip({ ctx }) {
   })
 }
 
-function PeakChip() {
+function PeakChip({ ctx }) {
   const t = usePluginI18n(ID)
   const [open, setOpen] = useState(false)
   const now = useNow(15_000)
@@ -732,7 +669,13 @@ function PeakChip() {
               className: 'ds-cost-row',
               children: [jsx('span', { children: t('windows') }), jsx('span', { children: localWindows() })]
             }),
-            jsx('div', { className: 'ds-cost-muted', children: t('localNote') })
+            jsx('div', { className: 'ds-cost-muted', children: t('localNote') }),
+            jsxs('button', {
+              type: 'button',
+              className: 'ds-link',
+              onClick: () => ctx.os?.openExternal?.(CABINET_URL),
+              children: [jsx('span', { children: t('cabinet') }), jsx('span', { 'aria-hidden': true, children: '↗' })]
+            })
           ]
         })
       })
@@ -747,7 +690,7 @@ function AnswerStrip({ ctx }) {
   const { sid, busy, usage, model } = useFocused()
   const tier = peakInfo(now)
   const rates = tierRates(ratesFor(model), tier.isPeak)
-  seedLedger(ctx, sid, usage, model, rates)
+  reconcileLedger(ctx, sid, usage, busy, model, rates)
   const ledger = ledgerFor(sid)
 
   const cost = busy ? numberOrNull(ledger.live) : numberOrNull(ledger.last)
@@ -765,13 +708,7 @@ function AnswerStrip({ ctx }) {
     children: [
       jsx('span', { children: busy ? t('promptLive') : t('answer') }),
       jsx('span', { className: 'ds-answer-price', children: `≈ ${money(cost)}` }),
-      totalTokens ? jsx('span', { children: `${compact(totalTokens)} ток` }) : null,
-      jsx('span', {
-        className: 'ds-answer-tag',
-        'data-peak': tier.isPeak ? 'true' : 'false',
-        children: tier.isPeak ? `${t('peak')} ×2` : t('offPeak')
-      }),
-      jsx('span', { children: `${t('untilSwitch')} ${fmtDuration(tier.switchAt - now)}` })
+      totalTokens ? jsx('span', { children: `${compact(totalTokens)} ток` }) : null
     ]
   })
 
@@ -836,48 +773,16 @@ export default {
     document.head.append(style)
     ctx.onDispose(() => style.remove())
 
-    // Refresh the USD→CNY rate once a day (open.er-api.com is CORS-friendly);
-    // a manual rate in the popover always wins.
-    if (!settings.rateAt || Date.now() - settings.rateAt > 86_400_000) {
-      fetch('https://open.er-api.com/v6/latest/USD', { credentials: 'omit' })
-        .then(response => response.json())
-        .then(data => {
-          const rate = Number(data?.rates?.CNY)
-          if (rate > 0 && !settings.rate) {
-            settings.rate = Math.round(rate * 10_000) / 10_000
-            settings.rateAt = Date.now()
-            saveSettings(ctx)
-            $tick.set($tick.get() + 1)
-          }
-        })
-        .catch(() => {
-          /* keep the fallback rate */
-        })
-    }
+    // FX rates (USD base → CNY/RUB) refresh every 6 hours in the background.
+    refreshFx(ctx)
+    ctx.setInterval(() => refreshFx(ctx), 30 * 60 * 1000)
 
-    const feed = event => {
-      const payload = event?.payload || {}
-      const eventSid = event?.session_id || payload.session_id || payload.stored_session_id
-      const tick = normalizeTick(payload)
-      if (!eventSid || !tick) return
-      const merged = { ...(usageBySession.get(eventSid) || {}), ...tick }
-      usageBySession.set(eventSid, merged)
-
-      const stored = host.state.focusedStoredSessionId.get()
-      const runtime = host.state.focusedSessionId.get()
-      if (eventSid === stored || eventSid === runtime) {
-        const model = merged.model || host.state.model.get()
-        const rates = tierRates(ratesFor(model), peakInfo().isPeak)
-        foldDelta(ctx, eventSid, merged, host.state.busy.get(), model, rates)
-      }
-      $tick.set($tick.get() + 1)
-    }
-    ctx.onEvent('session.usage', feed)
-    ctx.onEvent('session.info', feed)
-    ctx.onEvent('message.complete', feed)
-
+    // Recalculate the answer on every focused usage snapshot (the atoms the
+    // status bar itself reads). Kept out of the event feed on purpose: the
+    // snapshot identity + busy flag are all the fold needs, and this way a
+    // resumed tile and the primary chat behave identically.
     ctx.register({ id: 'cost-chip', area: 'statusBar.right', order: 116, render: () => jsx(CostChip, { ctx }) })
-    ctx.register({ id: 'peak-chip', area: 'statusBar.right', order: 117, render: () => jsx(PeakChip, {}) })
+    ctx.register({ id: 'peak-chip', area: 'statusBar.right', order: 117, render: () => jsx(PeakChip, { ctx }) })
     ctx.register({ id: 'answer-strip', area: 'composer.top', render: () => jsx(AnswerStrip, { ctx }) })
 
     ctx.register({
@@ -891,19 +796,17 @@ export default {
           const stored = host.state.focusedStoredSessionId.get()
           const runtime = host.state.focusedSessionId.get()
           const sid = stored || runtime || 'live'
-          const usage =
-            (stored && usageBySession.get(stored)) || (runtime && usageBySession.get(runtime)) || host.state.focusedUsage.get()
+          const usage = host.state.focusedUsage.get()
           const model = usage?.model || host.state.model.get()
           const tier = peakInfo()
           const rates = tierRates(ratesFor(model), tier.isPeak)
-          seedLedger(ctx, sid, usage, model, rates)
+          reconcileLedger(ctx, sid, usage, host.state.busy.get(), model, rates)
           const ledger = ledgerFor(sid)
           const b = buckets(usage)
           host.notify({
             kind: 'info',
             message:
               `DeepSeek ≈ сессия ${money(ledger.lastSnap ? ledger.priced : null)} · ответ ${money(numberOrNull(ledger.last))} · ` +
-              (settings.balance == null ? '' : `баланс ¥${Number(settings.balance).toFixed(2)} · `) +
               `${tier.isPeak ? 'пик ×2' : 'off-peak'}, смена через ${fmtDuration(tier.switchAt - Date.now())} · ` +
               `${compact(b.input)} in / ${compact(b.cacheRead)} cache / ${compact(b.output)} out`
           })

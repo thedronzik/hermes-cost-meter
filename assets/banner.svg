@@ -36,7 +36,7 @@
 
     <g transform="translate(190 216)">
       <rect x="0" y="0" width="122" height="26" rx="13" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.10"/>
-      <text x="12" y="18" font-size="13" fill="#cfe0ff">¥ CNY · USD</text>
+      <text x="12" y="18" font-size="13" fill="#cfe0ff">USD · CNY · RUB</text>
       <rect x="132" y="0" width="132" height="26" rx="13" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.10"/>
       <text x="144" y="18" font-size="13" fill="#cfe0ff">peak ×2 aware</text>
       <rect x="274" y="0" width="176" height="26" rx="13" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.10"/>
