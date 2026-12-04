@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thedronzik/hermes-cost-meter/releases"><img alt="version" src="https://img.shields.io/badge/version-1.1.0-4d6bfe?style=flat-square"></a>
+  <a href="https://github.com/thedronzik/hermes-cost-meter/releases"><img alt="version" src="https://img.shields.io/badge/version-1.2.0-4d6bfe?style=flat-square"></a>
   <img alt="license" src="https://img.shields.io/badge/license-MIT-39d3c3?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6b7fa8?style=flat-square">
   <img alt="hermes" src="https://img.shields.io/badge/Hermes%20Desktop-plugin-8a5cf6?style=flat-square">
@@ -47,6 +47,16 @@ Pick `$ USD`, `¥ CNY`, or `₽ RUB` in the spend popover. The default is CNY, m
 - The estimate is computed in USD (the provider's published unit), then converted at the current rate.
 - Rates come from `open.er-api.com` and refresh in the background **every 6 hours**; the last known values are kept on failure, with `6.7` / `80` as a cold-start fallback.
 - Nothing to configure and no manual rate entry — the only network call is that FX request.
+
+## Languages
+
+Russian and English, following the Hermes UI language automatically:
+
+- Hermes is in **Russian** → the plugin is Russian.
+- Hermes is in **English** → the plugin is English.
+- Any other Hermes language → Russian, the plugin's default.
+
+Both bundles cover every string (chips, popovers, composer strip, palette command); the switch is live — no reload needed.
 
 ## Install
 

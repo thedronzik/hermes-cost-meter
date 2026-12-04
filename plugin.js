@@ -15,7 +15,7 @@
  * Plain ESM, loaded uncompiled: UI is jsx() calls, not JSX syntax.
  */
 
-import { atom, host, Popover, PopoverContent, PopoverTrigger, usePluginI18n, useValue } from '@hermes/plugin-sdk'
+import { atom, host, Popover, PopoverContent, PopoverTrigger, useValue } from '@hermes/plugin-sdk'
 import { useEffect, useState } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
@@ -75,6 +75,9 @@ const LOCALES = {
     currency: 'Валюта',
     rate: 'Курс, ¥ за $',
     answer: 'Ответ',
+    tokensShort: 'ток',
+    paletteLine: (session, answer, tier, change, input, cache, output) =>
+      `DeepSeek ≈ сессия ${session} · ответ ${answer} · ${tier}, смена через ${change} · ${input} in / ${cache} cache / ${output} out`,
     history: 'История ответов',
     openHistory: 'Нажмите — история ответов'
   },
@@ -111,9 +114,32 @@ const LOCALES = {
     currency: 'Currency',
     rate: 'Rate, ¥ per $',
     answer: 'Answer',
+    tokensShort: 'tok',
+    paletteLine: (session, answer, tier, change, input, cache, output) =>
+      `DeepSeek ≈ session ${session} · answer ${answer} · ${tier}, switches in ${change} · ${input} in / ${cache} cache / ${output} out`,
     history: 'Answer history',
     openHistory: 'Click for answer history'
   }
+}
+
+// Language resolution: Hermes sets <html lang>, so observe it and pick a
+// bundle. English only for an English UI; everything else gets Russian.
+function normalizeLang(value) {
+  const lang = String(value || '').toLowerCase()
+  return lang.startsWith('en') ? 'en' : 'ru'
+}
+
+const $appLang = atom(normalizeLang(typeof document === 'undefined' ? 'ru' : document.documentElement.lang))
+
+function translate(lang, key, ...args) {
+  const table = lang === 'en' ? LOCALES.en : LOCALES.ru
+  const value = table[key] ?? LOCALES.ru[key] ?? key
+  return typeof value === 'function' ? value(...args) : String(value)
+}
+
+function useT() {
+  const lang = useValue($appLang)
+  return (key, ...args) => translate(lang, key, ...args)
 }
 
 const CSS = `
@@ -489,7 +515,7 @@ function TimerBar({ tier, now }) {
 }
 
 function CostChip({ ctx }) {
-  const t = usePluginI18n(ID)
+  const t = useT()
   const [open, setOpen] = useState(false)
   const now = useNow(20_000)
   const { sid, busy, usage, model } = useFocused()
@@ -618,7 +644,7 @@ function CostChip({ ctx }) {
 }
 
 function PeakChip({ ctx }) {
-  const t = usePluginI18n(ID)
+  const t = useT()
   const [open, setOpen] = useState(false)
   const now = useNow(15_000)
   const tier = peakInfo(now)
@@ -684,7 +710,7 @@ function PeakChip({ ctx }) {
 }
 
 function AnswerStrip({ ctx }) {
-  const t = usePluginI18n(ID)
+  const t = useT()
   const [open, setOpen] = useState(false)
   const now = useNow(20_000)
   const { sid, busy, usage, model } = useFocused()
@@ -708,7 +734,7 @@ function AnswerStrip({ ctx }) {
     children: [
       jsx('span', { children: busy ? t('promptLive') : t('answer') }),
       jsx('span', { className: 'ds-answer-price', children: `≈ ${money(cost)}` }),
-      totalTokens ? jsx('span', { children: `${compact(totalTokens)} ток` }) : null
+      totalTokens ? jsx('span', { children: `${compact(totalTokens)} ${t('tokensShort')}` }) : null
     ]
   })
 
@@ -767,11 +793,18 @@ export default {
   defaultEnabled: true,
   register(ctx) {
     loadSettings(ctx)
-    ctx.i18n.register(LOCALES)
     const style = document.createElement('style')
     style.textContent = CSS
     document.head.append(style)
     ctx.onDispose(() => style.remove())
+
+    // Follow the app language: Russian when Hermes is Russian, English when it
+    // is English, Russian for every other locale (the plugin's default).
+    const syncLang = () => $appLang.set(normalizeLang(document.documentElement.lang || navigator.language))
+    syncLang()
+    const languageObserver = new MutationObserver(syncLang)
+    languageObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
+    ctx.onDispose(() => languageObserver.disconnect())
 
     // FX rates (USD base → CNY/RUB) refresh every 6 hours in the background.
     refreshFx(ctx)
@@ -803,12 +836,19 @@ export default {
           reconcileLedger(ctx, sid, usage, host.state.busy.get(), model, rates)
           const ledger = ledgerFor(sid)
           const b = buckets(usage)
+          const t = (key, ...args) => translate($appLang.get(), key, ...args)
           host.notify({
             kind: 'info',
-            message:
-              `DeepSeek ≈ сессия ${money(ledger.lastSnap ? ledger.priced : null)} · ответ ${money(numberOrNull(ledger.last))} · ` +
-              `${tier.isPeak ? 'пик ×2' : 'off-peak'}, смена через ${fmtDuration(tier.switchAt - Date.now())} · ` +
-              `${compact(b.input)} in / ${compact(b.cacheRead)} cache / ${compact(b.output)} out`
+            message: t(
+              'paletteLine',
+              money(ledger.lastSnap ? ledger.priced : null),
+              money(numberOrNull(ledger.last)),
+              tier.isPeak ? `${t('peak')} ×2` : t('offPeak'),
+              fmtDuration(tier.switchAt - Date.now()),
+              compact(b.input),
+              compact(b.cacheRead),
+              compact(b.output)
+            )
           })
         }
       }
