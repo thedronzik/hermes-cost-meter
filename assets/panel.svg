@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="470" viewBox="0 0 640 470" role="img" aria-label="Cost popover">
+  <defs>
+    <linearGradient id="p-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1222"/>
+      <stop offset="1" stop-color="#101c33"/>
+    </linearGradient>
+    <linearGradient id="p-accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b8cff"/>
+      <stop offset="1" stop-color="#39d3c3"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="470" rx="16" fill="url(#p-bg)" stroke="#ffffff" stroke-opacity="0.08"/>
+
+  <g font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif">
+    <!-- header -->
+    <text x="24" y="40" font-size="15" font-weight="700" fill="#eaf0ff">Расход DeepSeek</text>
+    <text x="616" y="40" font-size="11" fill="#6f86ad" text-anchor="end">deepseek-flash</text>
+    <line x1="24" y1="54" x2="616" y2="54" stroke="#ffffff" stroke-opacity="0.06"/>
+
+    <!-- rows -->
+    <text x="24" y="80" font-size="12" fill="#9fb4d8">Сессия (с открытия)</text>
+    <text x="616" y="80" font-size="16" font-weight="700" fill="#eaf0ff" text-anchor="end">¥0.2300</text>
+
+    <text x="24" y="106" font-size="12" fill="#9fb4d8">Последний ответ</text>
+    <text x="616" y="106" font-size="16" font-weight="700" fill="#eaf0ff" text-anchor="end">¥0.0084</text>
+
+    <text x="24" y="132" font-size="11" fill="#6f86ad">Токены</text>
+    <text x="616" y="132" font-size="11" fill="#cfe0ff" text-anchor="end">48k вход · 3.2M кэш · 51k выход</text>
+
+    <text x="24" y="154" font-size="11" fill="#6f86ad">Вызовов API</text>
+    <text x="616" y="154" font-size="11" fill="#cfe0ff" text-anchor="end">58</text>
+
+    <text x="24" y="176" font-size="11" fill="#6f86ad">До пиковых часов</text>
+    <text x="616" y="176" font-size="11" fill="#cfe0ff" text-anchor="end">5ч 12м</text>
+
+    <!-- timer bar -->
+    <rect x="24" y="186" width="592" height="5" rx="2.5" fill="#1b2c4c"/>
+    <rect x="24" y="186" width="250" height="5" rx="2.5" fill="#39d3a5"/>
+
+    <text x="24" y="212" font-size="10.5" fill="#6f86ad">Тариф (off-peak), за 1M: вход $0.15 · выход $0.60 · кэш $0.003</text>
+
+    <!-- balance block -->
+    <line x1="24" y1="230" x2="616" y2="230" stroke="#ffffff" stroke-opacity="0.06"/>
+    <text x="24" y="256" font-size="12" fill="#9fb4d8">Баланс DeepSeek</text>
+    <text x="616" y="256" font-size="17" font-weight="700" fill="#eaf0ff" text-anchor="end">¥86.40</text>
+
+    <text x="24" y="282" font-size="11" fill="#6f86ad">Введите баланс в ¥</text>
+    <rect x="520" y="268" width="96" height="22" rx="5" fill="#16294a" stroke="#ffffff" stroke-opacity="0.08"/>
+    <text x="606" y="283" font-size="11" fill="#cfe0ff" text-anchor="end">86.40</text>
+
+    <text x="24" y="310" font-size="11" fill="#6f86ad">Валюта</text>
+    <rect x="470" y="296" width="146" height="22" rx="5" fill="#16294a" stroke="#ffffff" stroke-opacity="0.08"/>
+    <rect x="472" y="298" width="70" height="18" rx="4" fill="#223a63"/>
+    <text x="507" y="311" font-size="10.5" fill="#eaf0ff" text-anchor="middle">¥ CNY</text>
+    <text x="580" y="311" font-size="10.5" fill="#6f86ad" text-anchor="middle">$ USD</text>
+
+    <text x="24" y="338" font-size="11" fill="#6f86ad">Курс, ¥ за $</text>
+    <rect x="520" y="324" width="96" height="22" rx="5" fill="#16294a" stroke="#ffffff" stroke-opacity="0.08"/>
+    <text x="606" y="339" font-size="11" fill="#cfe0ff" text-anchor="end">6.6735</text>
+
+    <!-- link -->
+    <rect x="24" y="356" width="592" height="30" rx="6" fill="#122741"/>
+    <text x="38" y="376" font-size="12" fill="#8fb4ff">Кабинет DeepSeek</text>
+    <text x="602" y="376" font-size="12" fill="#8fb4ff" text-anchor="end">↗</text>
+
+    <!-- history -->
+    <text x="24" y="410" font-size="10.5" fill="#6f86ad">История</text>
+    <text x="24" y="430" font-size="10.5" fill="#9fb4d8">12:41</text>
+    <text x="616" y="430" font-size="10.5" fill="#cfe0ff" text-anchor="end">¥0.0084</text>
+    <text x="24" y="448" font-size="10.5" fill="#9fb4d8">12:28</text>
+    <text x="616" y="448" font-size="10.5" fill="#cfe0ff" text-anchor="end">¥0.0137</text>
+  </g>
+</svg>

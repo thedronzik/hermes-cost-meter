@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="Hermes Cost Meter">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a1020"/>
+      <stop offset="0.55" stop-color="#0d1830"/>
+      <stop offset="1" stop-color="#101f3c"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b8cff"/>
+      <stop offset="1" stop-color="#39d3c3"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5b8cff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#5b8cff" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity="0.035"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="320" rx="20" fill="url(#bg)"/>
+  <rect width="1280" height="320" rx="20" fill="url(#grid)"/>
+  <circle cx="1090" cy="40" r="220" fill="url(#glow)"/>
+
+  <!-- logo -->
+  <g transform="translate(72 82)">
+    <circle cx="46" cy="46" r="45" fill="#0e1a33" stroke="url(#accent)" stroke-width="2"/>
+    <path d="M22 60c10-4 16-12 20-24 3-9 8-14 15-16-1 10-4 18-9 24 8 1 13 5 17 11-8 3-14 3-21 1-5 5-11 8-19 9 2-2 4-4 6-5z" fill="url(#accent)"/>
+  </g>
+
+  <!-- title -->
+  <g font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif">
+    <text x="188" y="132" font-size="52" font-weight="800" fill="#eaf0ff" letter-spacing="-1">Hermes Cost Meter</text>
+    <text x="190" y="170" font-size="18" fill="#8aa0c7">DeepSeek spend for the Hermes desktop —</text>
+    <text x="190" y="194" font-size="18" fill="#8aa0c7">per-answer price, session total, peak timer.</text>
+
+    <g transform="translate(190 216)">
+      <rect x="0" y="0" width="122" height="26" rx="13" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="12" y="18" font-size="13" fill="#cfe0ff">¥ CNY · USD</text>
+      <rect x="132" y="0" width="132" height="26" rx="13" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="144" y="18" font-size="13" fill="#cfe0ff">peak ×2 aware</text>
+      <rect x="274" y="0" width="176" height="26" rx="13" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="286" y="18" font-size="13" fill="#cfe0ff">CORS-free · local only</text>
+    </g>
+  </g>
+
+  <!-- mock status bar -->
+  <g transform="translate(742 96)">
+    <rect x="0" y="0" width="470" height="150" rx="14" fill="#0a1426" stroke="#ffffff" stroke-opacity="0.08"/>
+    <!-- cost chip -->
+    <g transform="translate(18 20)">
+      <rect x="0" y="0" width="250" height="44" rx="9" fill="#0f1e39"/>
+      <circle cx="18" cy="22" r="5" fill="url(#accent)"/>
+      <text x="34" y="27" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="17" fill="#eaf0ff">¥0.2300</text>
+      <text x="128" y="27" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="17" fill="#7f97bf">·</text>
+      <text x="146" y="27" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="17" fill="#9fd7c8">¥0.0084</text>
+    </g>
+    <!-- peak chip -->
+    <g transform="translate(18 82)">
+      <rect x="0" y="0" width="250" height="48" rx="9" fill="#0f1e39"/>
+      <circle cx="18" cy="20" r="5" fill="#39d3a5"/>
+      <text x="34" y="25" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="14" fill="#a9c4ea">off-peak</text>
+      <text x="104" y="25" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="14" fill="#eaf0ff">5ч 12м</text>
+      <rect x="14" y="36" width="222" height="4" rx="2" fill="#1b2c4c"/>
+      <rect x="14" y="36" width="86" height="4" rx="2" fill="#39d3a5"/>
+    </g>
+    <!-- answer strip -->
+    <g transform="translate(286 20)">
+      <rect x="0" y="0" width="166" height="110" rx="9" fill="#0f1e39"/>
+      <text x="14" y="26" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#7f97bf">Ответ</text>
+      <text x="14" y="50" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="18" fill="#8fb4ff">≈ ¥0.0084</text>
+      <text x="14" y="74" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="11" fill="#6f86ad">4.7k ток · off-peak</text>
+      <rect x="14" y="86" width="120" height="16" rx="8" fill="#16294a"/>
+      <text x="24" y="98" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="10" fill="#9fb4d8">смена через 5ч 12м</text>
+    </g>
+  </g>
+</svg>
