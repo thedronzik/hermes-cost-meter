@@ -68,6 +68,9 @@ const LOCALES = {
     windows: 'Окна (ваше время)',
     localNote: 'В пиковые часы тариф DeepSeek ×2, в остальное время — базовый.',
     cabinet: 'Кабинет DeepSeek',
+    history: 'История ответов',
+    historyHint: 'новые внизу',
+    yesterday: 'вчера',
     currency: 'Валюта',
     balance: 'Баланс',
     paletteLine: (session, answer, tier, change, input, cache, output) =>
@@ -98,6 +101,9 @@ const LOCALES = {
     windows: 'Windows (your time)',
     localNote: 'Peak hours carry DeepSeek’s ×2 rate; all other hours use the base rate.',
     cabinet: 'DeepSeek console',
+    history: 'Recent answers',
+    historyHint: 'newest last',
+    yesterday: 'yesterday',
     currency: 'Currency',
     balance: 'Balance',
     paletteLine: (session, answer, tier, change, input, cache, output) =>
@@ -128,6 +134,9 @@ const LOCALES = {
     windows: '时段（本地时间）',
     localNote: '高峰时段 DeepSeek 价格为 ×2，其余时间为基础价。',
     cabinet: 'DeepSeek 控制台',
+    history: '回复历史',
+    historyHint: '最新在下方',
+    yesterday: '昨天',
     currency: '货币',
     balance: '余额',
     paletteLine: (session, answer, tier, change, input, cache, output) =>
@@ -200,9 +209,16 @@ const CSS = `
 .ds-link{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin-top:6px;
   padding:4px 6px;font-size:11px;color:var(--ui-accent);background:transparent;border:0;border-radius:4px;cursor:pointer;text-align:left}
 .ds-link:hover{background:var(--chrome-action-hover)}
-.ds-cost-hist{margin-top:6px;max-height:120px;overflow-y:auto}
+.ds-cost-hist{margin-top:4px;max-height:132px;overflow-y:auto}
+.ds-cost-hist-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px;
+  padding-top:6px;border-top:1px solid var(--ui-stroke-secondary);font-size:10px;color:var(--ui-text-quaternary)}
 .ds-cost-hist-row{display:flex;justify-content:space-between;gap:8px;font-size:10px;line-height:17px;color:var(--ui-text-tertiary)}
-.ds-cost-hist-row>span:last-child{color:var(--ui-text-secondary)}
+.ds-cost-hist-row>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-cost-hist-row>span:last-child{flex-shrink:0;font-variant-numeric:tabular-nums;color:var(--ui-text-secondary)}
+.ds-cost-hist-row[data-peak=true]>span:last-child{color:var(--ui-warning,#d97706)}
+.ds-cost-hist-row[data-peak=false]>span:last-child{color:var(--ui-success,#22c55e)}
+.ds-tier-peak,.ds-cost-head-model.ds-tier-peak,.ds-cost-row>span.ds-tier-peak{color:var(--ui-warning,#d97706)}
+.ds-tier-off,.ds-cost-head-model.ds-tier-off,.ds-cost-row>span.ds-tier-off{color:var(--ui-success,#22c55e)}
 `
 
 function ratesFor(model) {
@@ -512,35 +528,65 @@ function TimerBar({ tier, now }) {
   })
 }
 
-function Row({ label, value, big, title }) {
+function Row({ label, value, big, title, tone }) {
+  const tint = tone === 'peak' ? ' ds-tier-peak' : tone === 'off' ? ' ds-tier-off' : ''
   return jsxs('div', {
     className: 'ds-cost-row',
     children: [
       jsx('span', { children: label }),
-      jsx('span', big ? { className: 'ds-cost-big', title, children: value } : { title, children: value })
+      jsx('span', { className: (big ? 'ds-cost-big' : '') + tint, title, children: value })
     ]
   })
 }
 
+const DAY_MS = 86_400_000
+
+/** System-locale clock; the history never overrides the reader's own locale. */
+function clockOf(ts) {
+  return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+
+/** Today → 14:32, yesterday → «вчера 14:32», older → «12 нояб. 14:32». */
+function historyStamp(ts, t) {
+  const date = new Date(ts)
+  const dayStart = value => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime()
+  const days = Math.round((dayStart(new Date()) - dayStart(date)) / DAY_MS)
+  const clock = clockOf(ts)
+  if (days <= 0) return clock
+  if (days === 1) return `${t('yesterday')} ${clock}`
+  return `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${clock}`
+}
+
+/** Oldest first, newest last; each price carries the tier it was billed at. */
 function HistoryList({ items, limit }) {
-  return jsx('div', {
-    className: 'ds-cost-hist',
-    children: items
-      .slice(-limit)
-      .reverse()
-      .map((item, index) =>
-        jsxs(
-          'div',
-          {
-            className: 'ds-cost-hist-row',
-            children: [
-              jsx('span', { children: new Date(item.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }),
-              jsx('span', { children: money(item.usd) })
-            ]
-          },
-          `${item.ts}-${index}`
-        )
-      )
+  const t = useT()
+  const rows = [...items].sort((a, b) => a.ts - b.ts).slice(-limit)
+  return jsxs('div', {
+    children: [
+      jsxs('div', {
+        className: 'ds-cost-hist-head',
+        children: [jsx('span', { children: t('history') }), jsx('span', { children: t('historyHint') })]
+      }),
+      jsx('div', {
+        className: 'ds-cost-hist',
+        children: rows.map((item, index) => {
+          const peak = peakInfo(item.ts).isPeak
+          return jsxs(
+            'div',
+            {
+              className: 'ds-cost-hist-row',
+              'data-peak': peak ? 'true' : 'false',
+              title: peak ? t('peak') : t('offPeak'),
+              children: [
+                jsx('span', { children: historyStamp(item.ts, t) }),
+                jsx('span', { children: money(item.usd) })
+              ]
+            },
+            `${item.ts}-${index}`
+          )
+        })
+      })
+    ]
   })
 }
 
@@ -716,12 +762,19 @@ function PeakChip({ ctx }) {
               className: 'ds-cost-head',
               children: [
                 jsx('span', { className: 'ds-cost-head-title', children: t('schedule') }),
-                jsx('span', { className: 'ds-cost-head-model', children: tier.isPeak ? `${t('peak')} ×2` : t('offPeak') })
+                jsx('span', {
+                  className: `ds-cost-head-model ${tier.isPeak ? 'ds-tier-peak' : 'ds-tier-off'}`,
+                  children: tier.isPeak ? `${t('peak')} ×2` : t('offPeak')
+                })
               ]
             }),
-            jsx(Row, { label: tier.isPeak ? t('nextOffPeak') : t('nextPeak'), value: fmtDuration(tier.switchAt - now) }),
+            jsx(Row, {
+              label: tier.isPeak ? t('nextOffPeak') : t('nextPeak'),
+              value: fmtDuration(tier.switchAt - now),
+              tone: tier.isPeak ? 'off' : 'peak'
+            }),
             jsx(TimerBar, { tier, now }),
-            jsx(Row, { label: t('windows'), value: localWindows() }),
+            jsx(Row, { label: t('windows'), value: localWindows(), tone: 'peak' }),
             jsx('div', { className: 'ds-cost-muted', children: t('localNote') }),
             jsxs('button', {
               type: 'button',
