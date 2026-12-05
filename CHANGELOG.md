@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0 — 2026-12-05
+
+- The spend popover is session-scoped: its history is now **«История сессии» / Session history**, and the balance moved out of it.
+- The peak popover became the account view: tariff block first, then **balance** and a **7-day spend chart** across all sessions, with the 7-day total and the DeepSeek console link as a proper button.
+- New `GET /daily?days=7` endpoint: daily spend is allocated from each session's stored estimate by that day's share of its messages.
+- Daily rows are labelled «сегодня», «вчера» and short weekdays in the system locale.
+
 ## 2.1.1 — 2026-12-05
 
 - The plugin now has a **Settings ▸ Plugins** page (`DeepSeek`): currency switch, the live USD→CNY / USD→RUB rates and their last refresh. Plugins without a settings page were invisible in that list.

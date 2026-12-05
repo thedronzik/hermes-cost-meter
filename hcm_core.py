@@ -185,6 +185,75 @@ def session_cost(session_id: str) -> dict[str, Any]:
     return payload
 
 
+def daily_spend(days: int = 7) -> dict[str, Any]:
+    """Spend per local day for the last ``days`` days, across all sessions.
+
+    ``state.db`` stores cost per session, not per turn, so a session that spans
+    several days is split in proportion to how many of its messages fall on each
+    day. Sessions with no stored messages fall back to their last activity day.
+    The numbers are therefore an allocation of Hermes' own estimate, not a bill.
+    """
+    database = hermes_home() / "state.db"
+    if not database.exists():
+        return {"ok": False, "error": "no_state_db"}
+
+    days = max(1, min(31, int(days or 7)))
+    today = datetime.now().astimezone().date()
+    first = today - timedelta(days=days - 1)
+    window = [(first + timedelta(days=offset)).isoformat() for offset in range(days)]
+    buckets = {day: 0.0 for day in window}
+
+    try:
+        connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=3)
+        try:
+            sessions = connection.execute(
+                "SELECT id, COALESCE(actual_cost_usd, estimated_cost_usd, 0), last_activity_at "
+                "FROM sessions WHERE COALESCE(actual_cost_usd, estimated_cost_usd, 0) > 0"
+            ).fetchall()
+            if not sessions:
+                return {"ok": True, "days": [], "total": 0.0, "approximate": True}
+            counts = connection.execute(
+                "SELECT m.session_id, date(m.timestamp, 'unixepoch', 'localtime') AS day, COUNT(*) "
+                "FROM messages m JOIN sessions s ON s.id = m.session_id "
+                "WHERE COALESCE(s.actual_cost_usd, s.estimated_cost_usd, 0) > 0 "
+                "GROUP BY m.session_id, day"
+            ).fetchall()
+        finally:
+            connection.close()
+    except sqlite3.Error as exc:
+        return {"ok": False, "error": f"sqlite: {exc}"}
+
+    per_session: dict[str, dict[str, int]] = {}
+    for session_id, day, count in counts:
+        if day:
+            per_session.setdefault(session_id, {})[day] = int(count or 0)
+
+    for session_id, cost, last_activity in sessions:
+        cost = float(cost or 0)
+        by_day = per_session.get(session_id) or {}
+        total = sum(by_day.values())
+        if total:
+            for day, count in by_day.items():
+                if day in buckets:
+                    buckets[day] += cost * count / total
+            continue
+        # No messages on record: attribute the whole session to its last activity.
+        if last_activity:
+            try:
+                day = datetime.fromtimestamp(float(last_activity)).date().isoformat()
+            except (ValueError, OSError, OverflowError):
+                continue
+            if day in buckets:
+                buckets[day] += cost
+
+    return {
+        "ok": True,
+        "days": [{"date": day, "usd": round(buckets[day], 6)} for day in window],
+        "total": round(sum(buckets.values()), 6),
+        "approximate": True,
+    }
+
+
 def latest_session_id() -> str | None:
     database = hermes_home() / "state.db"
     if not database.exists():

@@ -68,7 +68,13 @@ const LOCALES = {
     windows: 'Окна (ваше время)',
     localNote: 'В пиковые часы тариф DeepSeek ×2, в остальное время — базовый.',
     cabinet: 'Кабинет DeepSeek',
-    history: 'История ответов',
+    history: 'История сессии',
+    daily: 'Расход по дням',
+    week: 'За 7 дней',
+    today: 'сегодня',
+    account: 'Аккаунт',
+    approx: '≈ расход сессий, разложенный по дням по числу сообщений.',
+    needBackend: 'Нужна серверная половина плагина — без неё данных нет.',
     settingsSub: 'Валюта, в которой считаются расходы и баланс.',
     fxNote: at => `Курс USD обновляется в фоне раз в 6 часов. Последнее обновление — ${at}.`,
     yesterday: 'вчера',
@@ -102,7 +108,13 @@ const LOCALES = {
     windows: 'Windows (your time)',
     localNote: 'Peak hours carry DeepSeek’s ×2 rate; all other hours use the base rate.',
     cabinet: 'DeepSeek console',
-    history: 'Recent answers',
+    history: 'Session history',
+    daily: 'Spend by day',
+    week: 'Last 7 days',
+    today: 'today',
+    account: 'Account',
+    approx: '≈ session spend split across days by message counts.',
+    needBackend: 'Needs the plugin backend half — the data is unavailable without it.',
     settingsSub: 'The currency every spend and balance figure is shown in.',
     fxNote: at => `The USD rate refreshes in the background every 6 hours. Last update — ${at}.`,
     yesterday: 'yesterday',
@@ -136,7 +148,13 @@ const LOCALES = {
     windows: '时段（本地时间）',
     localNote: '高峰时段 DeepSeek 价格为 ×2，其余时间为基础价。',
     cabinet: 'DeepSeek 控制台',
-    history: '回复历史',
+    history: '会话历史',
+    daily: '按天花费',
+    week: '近 7 天',
+    today: '今天',
+    account: '账户',
+    approx: '≈ 按消息数把会话花费分摊到每天。',
+    needBackend: '需要插件后端，否则没有数据。',
     settingsSub: '花费和余额使用的货币。',
     fxNote: at => `美元汇率每 6 小时在后台刷新一次。上次更新 — ${at}。`,
     yesterday: '昨天',
@@ -212,6 +230,8 @@ const CSS = `
 .ds-link{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;margin-top:6px;
   padding:4px 6px;font-size:11px;color:var(--ui-accent);background:transparent;border:0;border-radius:4px;cursor:pointer;text-align:left}
 .ds-link:hover{background:var(--chrome-action-hover)}
+.ds-link-cabinet{margin-top:8px;padding:6px 8px;background:var(--chrome-action-hover);
+  border:1px solid var(--ui-stroke-secondary);border-radius:6px;font-size:11px}
 .ds-cost-hist{margin-top:4px;max-height:132px;overflow-y:auto}
 .ds-cost-hist-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px;
   padding-top:6px;border-top:1px solid var(--ui-stroke-secondary);font-size:10px;color:var(--ui-text-quaternary)}
@@ -220,6 +240,14 @@ const CSS = `
 .ds-cost-hist-row>span:last-child{flex-shrink:0;font-variant-numeric:tabular-nums;color:var(--ui-text-secondary)}
 .ds-cost-hist-row[data-peak=true]>span:last-child{color:var(--ui-warning,#d97706)}
 .ds-cost-hist-row[data-peak=false]>span:last-child{color:var(--ui-success,#22c55e)}
+.ds-section{margin-top:10px;padding-top:7px;border-top:1px solid var(--ui-stroke-secondary);
+  font-size:10px;color:var(--ui-text-quaternary)}
+.ds-day{display:grid;grid-template-columns:46px 1fr 58px;align-items:center;gap:7px;font-size:10px;
+  line-height:16px;color:var(--ui-text-tertiary)}
+.ds-day-bar{height:4px;border-radius:999px;background:var(--chrome-action-hover);overflow:hidden}
+.ds-day-bar>span{display:block;height:100%;background:var(--ui-accent);opacity:.75}
+.ds-day-usd{text-align:right;color:var(--ui-text-secondary);font-variant-numeric:tabular-nums}
+.ds-day[data-today=true] .ds-day-usd{color:var(--ui-text-primary)}
 .ds-set{max-width:520px;font-size:12px;color:var(--ui-text-secondary)}
 .ds-set-sub{font-size:11.5px;color:var(--ui-text-quaternary);margin:2px 0 14px;line-height:1.5}
 .ds-set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;
@@ -567,6 +595,35 @@ function historyStamp(ts, t) {
   return `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${clock}`
 }
 
+/** «сегодня», «вчера», then the short weekday — compact, locale-driven. */
+function dayLabel(date, t) {
+  const value = new Date(date + 'T00:00:00')
+  const startOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const diff = Math.round((startOf(new Date()) - startOf(value)) / DAY_MS)
+  if (diff === 0) return t('today')
+  if (diff === 1) return t('yesterday')
+  return value.toLocaleDateString([], { weekday: 'short' })
+}
+
+/** Account-level numbers for the peak popover: balance + the last 7 days. */
+function useAccount(ctx, open) {
+  const [account, setAccount] = useState({ balance: null, daily: null })
+  useEffect(() => {
+    if (!ctx.rest || !open) return undefined
+    let alive = true
+    Promise.all([
+      ctx.rest('/balance').catch(() => null),
+      ctx.rest('/daily?days=7').catch(() => null)
+    ]).then(([balance, daily]) => {
+      if (alive) setAccount({ balance, daily })
+    })
+    return () => {
+      alive = false
+    }
+  }, [open])
+  return account
+}
+
 /** Oldest first, newest last; each price carries the tier it was billed at. */
 function HistoryList({ items, limit }) {
   const t = useT()
@@ -651,7 +708,6 @@ function CostChip({ ctx }) {
   const lifetimeUsd = summary?.session?.ok ? numberOrNull(summary.session.estimated_cost_usd) : null
   const sessionCost = lifetimeUsd != null ? lifetimeUsd : rates && ledger.lastSnap ? ledger.priced : null
   const promptCost = rates ? (busy ? numberOrNull(ledger.live) : numberOrNull(ledger.last)) : null
-  const balance = summary?.balance?.ok ? balanceUsd(summary.balance) : null
   const b = buckets(usage)
   const history = ledger.history || []
 
@@ -689,7 +745,6 @@ function CostChip({ ctx }) {
             }),
             jsx(Row, { label: lifetimeUsd != null ? t('sessionLifetime') : t('session'), value: money(sessionCost), big: true }),
             jsx(Row, { label: busy ? t('promptLive') : t('prompt'), value: money(promptCost), big: true }),
-            balance != null ? jsx(Row, { label: t('balance'), value: money(balance) }) : null,
             jsx(Row, {
               label: t('tokens'),
               value: usage
@@ -737,6 +792,10 @@ function PeakChip({ ctx }) {
   const [open, setOpen] = useState(false)
   const now = useNow(15_000)
   const tier = peakInfo(now)
+  const account = useAccount(ctx, open)
+  const balance = account.balance?.ok ? balanceUsd(account.balance) : null
+  const daily = account.daily?.ok ? account.daily : null
+  const peakDay = Math.max(0.000001, ...(daily ? daily.days.map(day => Number(day.usd) || 0) : [0]))
   const total = Math.max(1, tier.switchAt - tier.startAt)
   const pct = Math.max(0, Math.min(100, ((now - tier.startAt) / total) * 100))
 
@@ -783,9 +842,41 @@ function PeakChip({ ctx }) {
             jsx(TimerBar, { tier, now }),
             jsx(Row, { label: t('windows'), value: localWindows(), tone: 'peak' }),
             jsx('div', { className: 'ds-cost-muted', children: t('localNote') }),
+            balance != null ? jsx('div', { className: 'ds-section', children: t('account') }) : null,
+            balance != null ? jsx(Row, { label: t('balance'), value: money(balance) }) : null,
+            jsx('div', { className: 'ds-section', children: t('daily') }),
+            daily
+              ? jsxs('div', {
+                  children: [
+                    ...daily.days.map(day =>
+                      jsxs(
+                        'div',
+                        {
+                          className: 'ds-day',
+                          'data-today': dayLabel(day.date, t) === t('today') ? 'true' : 'false',
+                          title: money(day.usd),
+                          children: [
+                            jsx('span', { children: dayLabel(day.date, t) }),
+                            jsx('span', {
+                              className: 'ds-day-bar',
+                              children: jsx('span', {
+                                style: { width: Math.max(0, Math.min(100, (Number(day.usd) || 0) / peakDay * 100)).toFixed(1) + '%' }
+                              })
+                            }),
+                            jsx('span', { className: 'ds-day-usd', children: money(day.usd) })
+                          ]
+                        },
+                        day.date
+                      )
+                    ),
+                    jsx(Row, { label: t('week'), value: money(daily.total), big: true }),
+                    jsx('div', { className: 'ds-cost-muted', children: t('approx') })
+                  ]
+                })
+              : jsx('div', { className: 'ds-cost-muted', children: t('needBackend') }),
             jsxs('button', {
               type: 'button',
-              className: 'ds-link',
+              className: 'ds-link ds-link-cabinet',
               onClick: () => ctx.os?.openExternal?.(CABINET_URL),
               children: [jsx('span', { children: t('cabinet') }), jsx('span', { 'aria-hidden': true, children: '↗' })]
             })

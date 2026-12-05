@@ -4,6 +4,7 @@ Two read-only endpoints for the desktop chip:
 
 * ``GET /summary?session_id=...`` — the exact lifetime cost of a session plus
   the account balance, in one round trip.
+* ``GET /daily?days=7`` — spend per local day across every session.
 * ``GET /balance`` — just the balance (handy for curl / debugging).
 
 Nothing here writes, and the API key never leaves the gateway process.
@@ -28,6 +29,11 @@ router = APIRouter()
 @router.get("/balance")
 def get_balance(force: bool = False) -> dict[str, Any]:
     return hcm_core.fetch_balance(force=force)
+
+
+@router.get("/daily")
+def get_daily(days: int = 7) -> dict[str, Any]:
+    return hcm_core.daily_spend(days=days)
 
 
 @router.get("/summary")
