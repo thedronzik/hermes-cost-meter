@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.2 — 2026-12-05
+
+- The settings page is mounted **after** the status-bar chips and inside a guard: a failure there can no longer take the whole plugin down (that is what made the chips disappear while the package still looked installed).
+- README: the opt-in rule for a unified package's desktop half (Capabilities → Plugins switch, reset by a reinstall or repair) and the two plugin lists, side by side.
+
 ## 2.2.1 — 2026-12-05
 
 - Session history no longer scrolls: the latest answers fit the panel as a plain list.

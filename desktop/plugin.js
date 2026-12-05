@@ -956,19 +956,24 @@ export default {
     let settingsPageDisposer = null
     function mountSettingsPage() {
       if (typeof ctx.registerSettingsPage !== 'function') return
-      settingsPageDisposer?.()
-      settingsPageDisposer = ctx.registerSettingsPage({
-        id: 'spend',
-        title: translate($appLang.get(), 'title'),
-        icon: 'credit-card',
-        order: 60,
-        render: () => jsx(SettingsPanel, { ctx })
-      })
+      // A settings page is a nice-to-have: it must never be able to take the
+      // chips down with it, so it is mounted after them and stays inside a guard.
+      try {
+        settingsPageDisposer?.()
+        settingsPageDisposer = ctx.registerSettingsPage({
+          id: 'spend',
+          title: translate($appLang.get(), 'title'),
+          icon: 'credit-card',
+          order: 60,
+          render: () => jsx(SettingsPanel, { ctx })
+        })
+      } catch (error) {
+        console.warn('[hermes-cost-meter] settings page not registered:', error)
+      }
     }
 
     let currentLang = normalizeLang(document.documentElement.lang || navigator.language)
     $appLang.set(currentLang)
-    mountSettingsPage()
     const syncLang = () => {
       const next = normalizeLang(document.documentElement.lang || navigator.language)
       if (next === currentLang) return
@@ -990,6 +995,8 @@ export default {
     // resumed tile and the primary chat behave identically.
     ctx.register({ id: 'cost-chip', area: 'statusBar.right', order: 116, render: () => jsx(CostChip, { ctx }) })
     ctx.register({ id: 'peak-chip', area: 'statusBar.right', order: 117, render: () => jsx(PeakChip, { ctx }) })
+
+    mountSettingsPage()
 
     ctx.register({
       id: 'show-spend',

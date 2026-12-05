@@ -2,6 +2,6 @@
   "name": "hermes-cost-meter",
   "label": "Cost Meter",
   "description": "DeepSeek balance and exact session cost for the desktop cost meter.",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "api": "plugin_api.py"
 }
