@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0 — 2026-12-05
+
+- **The UI survives reinstall and repair.** The installer now ships the desktop half as a STANDALONE plugin (`desktop-plugins/hermes-cost-meter/`, no opt-in marker) and moves the package source to `desktop.off`, so the Electron shell cannot re-stamp it off after an app restart. The UI is on by default; there is nothing to toggle.
+- Two rows in Capabilities → Plugins by design: `hermes-cost-meter` (the package: version, description, update) and `Cost Meter` (the standalone UI).
+- README: what each row is, how to update (re-run the installer so the UI copy refreshes too).
+
 ## 2.2.3 — 2026-12-05
 
 - A fresh session no longer inherits the previous chat's total: the runtime id is trusted only once the new session reports usage of its own, and an answer whose session id does not match the request is discarded.
