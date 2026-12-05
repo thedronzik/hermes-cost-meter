@@ -76,6 +76,24 @@ hermes plugins install thedronzik/hermes-cost-meter --enable
 
 Then **restart Hermes once** (the backend half loads at gateway start) and make sure the desktop half is on in **Capabilities → Plugins** — desktop plugins ship opt-in.
 
+Two different lists, both real:
+
+| Where | What it lists |
+|---|---|
+| **Capabilities → Plugins** | Every package you can install, toggle or rescan. This is the switch that turns the desktop half on. |
+| **Settings → Plugins** | Only plugins that expose a settings page. This one has «Расход сессии» — currency and FX rates. |
+
+<details>
+<summary>If the plugin is missing</summary>
+
+1. **Capabilities → Plugins → Rescan** — the app re-reads `<HERMES_HOME>/desktop-plugins`.
+2. Reinstall with `--force`, then restart Hermes:
+   ```bash
+   hermes plugins install thedronzik/hermes-cost-meter --enable --force
+   ```
+3. Balance and «Расход по дням» need the backend half: check `hermes plugins list` shows it `enabled`, and that the gateway has been restarted since the install.
+</details>
+
 <details>
 <summary>Manual / no CLI</summary>
 
