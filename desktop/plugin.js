@@ -69,7 +69,6 @@ const LOCALES = {
     localNote: 'В пиковые часы тариф DeepSeek ×2, в остальное время — базовый.',
     cabinet: 'Кабинет DeepSeek',
     history: 'История ответов',
-    historyHint: 'новые внизу',
     yesterday: 'вчера',
     currency: 'Валюта',
     balance: 'Баланс',
@@ -102,7 +101,6 @@ const LOCALES = {
     localNote: 'Peak hours carry DeepSeek’s ×2 rate; all other hours use the base rate.',
     cabinet: 'DeepSeek console',
     history: 'Recent answers',
-    historyHint: 'newest last',
     yesterday: 'yesterday',
     currency: 'Currency',
     balance: 'Balance',
@@ -135,7 +133,6 @@ const LOCALES = {
     localNote: '高峰时段 DeepSeek 价格为 ×2，其余时间为基础价。',
     cabinet: 'DeepSeek 控制台',
     history: '回复历史',
-    historyHint: '最新在下方',
     yesterday: '昨天',
     currency: '货币',
     balance: '余额',
@@ -563,10 +560,7 @@ function HistoryList({ items, limit }) {
   const rows = [...items].sort((a, b) => a.ts - b.ts).slice(-limit)
   return jsxs('div', {
     children: [
-      jsxs('div', {
-        className: 'ds-cost-hist-head',
-        children: [jsx('span', { children: t('history') }), jsx('span', { children: t('historyHint') })]
-      }),
+      jsx('div', { className: 'ds-cost-hist-head', children: jsx('span', { children: t('history') }) }),
       jsx('div', {
         className: 'ds-cost-hist',
         children: rows.map((item, index) => {

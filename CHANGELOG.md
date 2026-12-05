@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0 — 2026-12-05
+
+- Peak popover: the `off-peak` / `peak ×2` label, the countdown and the peak windows are tinted by the tariff — green for off-peak, amber for peak.
+- Answer history: a section header, oldest at the top and newest at the bottom, prices tinted by the tariff they were billed at.
+- History stamps follow the system locale and stay compact: `14:32` today, `вчера 14:32` yesterday, `12 нояб. 14:32` for older answers.
+- Tier for an existing history row is derived from its timestamp, so stored ledgers need no migration.
+- README screenshot refreshed.
+
 ## 2.0.1 — 2026-12-04
 
 - Removed the composer strip: it duplicated the status-bar chip (last answer, live price) and the chip popover (history).

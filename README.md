@@ -3,11 +3,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thedronzik/hermes-cost-meter/releases"><img alt="version" src="https://img.shields.io/badge/version-2.0.1-4d6bfe?style=flat-square"></a>
+  <a href="https://github.com/thedronzik/hermes-cost-meter/releases"><img alt="version" src="https://img.shields.io/badge/version-2.1.0-4d6bfe?style=flat-square"></a>
   <img alt="license" src="https://img.shields.io/badge/license-MIT-39d3c3?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6b7fa8?style=flat-square">
   <img alt="hermes" src="https://img.shields.io/badge/Hermes%20Desktop-plugin-8a5cf6?style=flat-square">
-  <a href="CHANGELOG.md"><img alt="changelog" src="https://img.shields.io/badge/changelog-2.0.1-6b7fa8?style=flat-square"></a>
+  <a href="CHANGELOG.md"><img alt="changelog" src="https://img.shields.io/badge/changelog-2.1.0-6b7fa8?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -23,8 +23,8 @@
 |---|---|
 | Status bar | `● ¥4.07 · ¥0.0084` — session spend · last answer |
 | Status bar | `● off-peak 57ч 14м` with a live progress bar — current DeepSeek tier and time to the next switch (amber during peak) |
-| Spend popover | Exact session total, last answer, **account balance**, token split, API calls, answer history, currency switch |
-| Peak popover | Current tier, countdown, schedule in your local time, and a link to the DeepSeek console |
+| Spend popover | Exact session total, last answer, **account balance**, token split, API calls, answer history (oldest first, dated), currency switch |
+| Peak popover | Current tier, countdown and windows tinted by the tariff in force, schedule in your local time, link to the DeepSeek console |
 | `/cost` | The same numbers as a chat command (agent half) |
 | `⌘K` | **DeepSeek spend** — a toast with the same figures |
 
@@ -55,6 +55,7 @@ hermes-cost-meter/
 - Peak hours cost 2×; every token delta is priced at the tier in force when it arrived, so a tier switch never rewrites money already spent.
 - Unit rates are Hermes' own official snapshot: `$0.15 / $0.60 / $0.003` per 1M tokens (input / output / cache read); `deepseek-v4-pro` at `$0.66 / $1.98 / $0.022`.
 - Peak = Beijing (UTC+8) weekdays **09:00–12:00** and **14:00–18:00**. Weekends are off-peak.
+- The answer history is oldest-first; each price is tinted green (off-peak) or amber (peak) by the tariff it was billed at, and its stamp follows your system locale — `14:32`, `вчера 14:32`, `12 нояб. 14:32`.
 - The balance comes from `GET https://api.deepseek.com/user/balance` with `DEEPSEEK_API_KEY` from your Hermes `.env`, and the funded currency bucket is picked automatically (CNY on most accounts). No key → the balance row simply stays hidden.
 
 `/cost` looks like this:
