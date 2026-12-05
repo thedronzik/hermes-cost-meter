@@ -83,6 +83,8 @@ Two different lists, both real:
 | **Capabilities → Plugins** | Every package you can install, toggle or rescan. This is the switch that turns the desktop half on. |
 | **Settings → Plugins** | Only plugins that expose a settings page. This one has «Расход сессии» — currency and FX rates. |
 
+**Why the switch stays put.** The on/off choice is stored in the app profile (`hermes.desktop.pluginDecisions.v2`) and survives restarts, package updates and `hermes plugins update`; only a wipe of the app's data (repair / reinstall) clears it. The row itself is built from the package on disk, so it stays listed even with the switch off — the plugin can be off, but it does not vanish.
+
 <details>
 <summary>If the plugin is missing</summary>
 
