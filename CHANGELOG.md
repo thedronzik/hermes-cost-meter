@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1 — 2026-12-05
+
+- The plugin now has a **Settings ▸ Plugins** page (`DeepSeek`): currency switch, the live USD→CNY / USD→RUB rates and their last refresh. Plugins without a settings page were invisible in that list.
+- The page title follows the Hermes UI language live, like the rest of the plugin.
+
 ## 2.1.0 — 2026-12-05
 
 - Peak popover: the `off-peak` / `peak ×2` label, the countdown and the peak windows are tinted by the tariff — green for off-peak, amber for peak.

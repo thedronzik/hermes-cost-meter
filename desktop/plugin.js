@@ -69,6 +69,8 @@ const LOCALES = {
     localNote: 'В пиковые часы тариф DeepSeek ×2, в остальное время — базовый.',
     cabinet: 'Кабинет DeepSeek',
     history: 'История ответов',
+    settingsSub: 'Валюта, в которой считаются расходы и баланс.',
+    fxNote: at => `Курс USD обновляется в фоне раз в 6 часов. Последнее обновление — ${at}.`,
     yesterday: 'вчера',
     currency: 'Валюта',
     balance: 'Баланс',
@@ -101,6 +103,8 @@ const LOCALES = {
     localNote: 'Peak hours carry DeepSeek’s ×2 rate; all other hours use the base rate.',
     cabinet: 'DeepSeek console',
     history: 'Recent answers',
+    settingsSub: 'The currency every spend and balance figure is shown in.',
+    fxNote: at => `The USD rate refreshes in the background every 6 hours. Last update — ${at}.`,
     yesterday: 'yesterday',
     currency: 'Currency',
     balance: 'Balance',
@@ -133,6 +137,8 @@ const LOCALES = {
     localNote: '高峰时段 DeepSeek 价格为 ×2，其余时间为基础价。',
     cabinet: 'DeepSeek 控制台',
     history: '回复历史',
+    settingsSub: '花费和余额使用的货币。',
+    fxNote: at => `美元汇率每 6 小时在后台刷新一次。上次更新 — ${at}。`,
     yesterday: '昨天',
     currency: '货币',
     balance: '余额',
@@ -214,6 +220,13 @@ const CSS = `
 .ds-cost-hist-row>span:last-child{flex-shrink:0;font-variant-numeric:tabular-nums;color:var(--ui-text-secondary)}
 .ds-cost-hist-row[data-peak=true]>span:last-child{color:var(--ui-warning,#d97706)}
 .ds-cost-hist-row[data-peak=false]>span:last-child{color:var(--ui-success,#22c55e)}
+.ds-set{max-width:520px;font-size:12px;color:var(--ui-text-secondary)}
+.ds-set-sub{font-size:11.5px;color:var(--ui-text-quaternary);margin:2px 0 14px;line-height:1.5}
+.ds-set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;
+  border-top:1px solid var(--ui-stroke-secondary);font-size:12px}
+.ds-set-row>span:first-child{color:var(--ui-text-secondary)}
+.ds-set-row>span:last-child{color:var(--ui-text-primary);font-variant-numeric:tabular-nums}
+.ds-set-note{font-size:11px;color:var(--ui-text-quaternary);margin-top:10px;line-height:1.55}
 .ds-tier-peak,.ds-cost-head-model.ds-tier-peak,.ds-cost-row>span.ds-tier-peak{color:var(--ui-warning,#d97706)}
 .ds-tier-off,.ds-cost-head-model.ds-tier-off,.ds-cost-row>span.ds-tier-off{color:var(--ui-success,#22c55e)}
 `
@@ -783,6 +796,63 @@ function PeakChip({ ctx }) {
   })
 }
 
+/** Settings ▸ Plugins page: the same currency switch as the popover, plus the live FX rates. */
+function SettingsPanel({ ctx }) {
+  const t = useT()
+  useValue($tick)
+  const fx = settings.fx || {}
+  const stamp = fx.at
+    ? new Date(fx.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : t('empty')
+  const rate = code => (Number(fx[code]) > 0 ? Number(fx[code]).toFixed(4) : '—')
+  return jsxs('div', {
+    className: 'ds-set',
+    children: [
+      jsx('div', { className: 'ds-set-sub', children: t('settingsSub') }),
+      jsxs('div', {
+        className: 'ds-set-row',
+        children: [
+          jsx('span', { children: t('currency') }),
+          jsxs('div', {
+            className: 'ds-seg',
+            children: ['USD', 'CNY', 'RUB'].map(code =>
+              jsx(
+                'button',
+                {
+                  type: 'button',
+                  'data-active': settings.currency === code ? 'true' : 'false',
+                  onClick: () => {
+                    settings.currency = code
+                    saveSettings(ctx)
+                    $tick.set($tick.get() + 1)
+                  },
+                  children: `${SYMBOLS[code]} ${code}`
+                },
+                code
+              )
+            )
+          })
+        ]
+      }),
+      jsxs('div', {
+        className: 'ds-set-row',
+        children: [jsx('span', { children: 'USD → CNY' }), jsx('span', { children: rate('CNY') })]
+      }),
+      jsxs('div', {
+        className: 'ds-set-row',
+        children: [jsx('span', { children: 'USD → RUB' }), jsx('span', { children: rate('RUB') })]
+      }),
+      jsx('div', { className: 'ds-set-note', children: t('fxNote', stamp) }),
+      jsxs('button', {
+        type: 'button',
+        className: 'ds-link',
+        onClick: () => ctx.os?.openExternal?.(CABINET_URL),
+        children: [jsx('span', { children: t('cabinet') }), jsx('span', { 'aria-hidden': true, children: '↗' })]
+      })
+    ]
+  })
+}
+
 export default {
   id: ID,
   name: 'Hermes Cost Meter',
@@ -796,8 +866,29 @@ export default {
 
     // Follow the app language: Russian for a Russian Hermes, Chinese for a
     // Chinese one, English everywhere else (the default).
-    const syncLang = () => $appLang.set(normalizeLang(document.documentElement.lang || navigator.language))
-    syncLang()
+    let settingsPageDisposer = null
+    function mountSettingsPage() {
+      if (typeof ctx.registerSettingsPage !== 'function') return
+      settingsPageDisposer?.()
+      settingsPageDisposer = ctx.registerSettingsPage({
+        id: 'spend',
+        title: translate($appLang.get(), 'title'),
+        icon: 'credit-card',
+        order: 60,
+        render: () => jsx(SettingsPanel, { ctx })
+      })
+    }
+
+    let currentLang = normalizeLang(document.documentElement.lang || navigator.language)
+    $appLang.set(currentLang)
+    mountSettingsPage()
+    const syncLang = () => {
+      const next = normalizeLang(document.documentElement.lang || navigator.language)
+      if (next === currentLang) return
+      currentLang = next
+      $appLang.set(next)
+      mountSettingsPage()
+    }
     const languageObserver = new MutationObserver(syncLang)
     languageObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
     ctx.onDispose(() => languageObserver.disconnect())
