@@ -1,17 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520" role="img" aria-label="Spend popover with the session history, and the peak-hours popover with the balance and the last seven days of spend">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" role="img" aria-label="Session spend popover with the session history, and the peak-hours popover with spend by day and the balance">
   <defs>
     <linearGradient id="q-bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0b1222"/>
       <stop offset="1" stop-color="#101c33"/>
     </linearGradient>
   </defs>
-  <rect width="800" height="520" rx="16" fill="#070d18"/>
+  <rect width="800" height="480" rx="16" fill="#070d18"/>
 
-  <!-- spend popover: the focused session only -->
+  <!-- session popover -->
   <g transform="translate(16 16)">
     <rect width="364" height="356" rx="12" fill="url(#q-bg)" stroke="#ffffff" stroke-opacity="0.08"/>
     <g font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif">
-      <text x="20" y="34" font-size="14" font-weight="700" fill="#eaf0ff">Расход DeepSeek</text>
+      <text x="20" y="34" font-size="14" font-weight="700" fill="#eaf0ff">Расход сессии</text>
       <text x="344" y="34" font-size="10.5" fill="#6f86ad" text-anchor="end">deepseek-flash</text>
       <line x1="20" y1="46" x2="344" y2="46" stroke="#ffffff" stroke-opacity="0.06"/>
 
@@ -58,9 +58,9 @@
     </g>
   </g>
 
-  <!-- peak popover: tariff first, then the account -->
+  <!-- peak / account popover -->
   <g transform="translate(420 16)">
-    <rect width="364" height="462" rx="12" fill="url(#q-bg)" stroke="#ffffff" stroke-opacity="0.08"/>
+    <rect width="364" height="424" rx="12" fill="url(#q-bg)" stroke="#ffffff" stroke-opacity="0.08"/>
     <g font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif">
       <text x="20" y="34" font-size="14" font-weight="700" fill="#eaf0ff">Пиковые часы</text>
       <text x="344" y="34" font-size="10.5" fill="#22c55e" text-anchor="end">off-peak</text>
@@ -75,62 +75,60 @@
       <text x="20" y="118" font-size="11.5" fill="#9fb4d8">Окна (ваше время)</text>
       <text x="344" y="118" font-size="11.5" fill="#d97706" text-anchor="end">16:00–19:00, 21:00–01:00</text>
 
-      <text x="20" y="144" font-size="10" fill="#6f86ad">В пиковые часы тариф DeepSeek ×2, в остальное</text>
-      <text x="20" y="160" font-size="10" fill="#6f86ad">время — базовый.</text>
+      <text x="20" y="142" font-size="10" fill="#6f86ad">В пиковые часы тариф ×2.</text>
 
-      <line x1="20" y1="176" x2="344" y2="176" stroke="#ffffff" stroke-opacity="0.06"/>
-      <text x="20" y="190" font-size="10" fill="#6f86ad">Аккаунт</text>
-      <text x="20" y="210" font-size="11.5" fill="#9fb4d8">Баланс</text>
-      <text x="344" y="210" font-size="11.5" fill="#cfe0ff" text-anchor="end">¥247.42</text>
-
-      <line x1="20" y1="226" x2="344" y2="226" stroke="#ffffff" stroke-opacity="0.06"/>
-      <text x="20" y="240" font-size="10" fill="#6f86ad">Расход по дням</text>
+      <line x1="20" y1="164" x2="344" y2="164" stroke="#ffffff" stroke-opacity="0.06"/>
+      <text x="20" y="178" font-size="10" fill="#6f86ad">Расход по дням</text>
 
       <!-- 7 days, oldest first -->
-      <text x="20" y="262" font-size="10" fill="#8c97a8">сб</text>
-      <rect x="73" y="256" width="206" height="4" rx="2" fill="#1b2c4c"/>
-      <text x="344" y="262" font-size="10" fill="#cfe0ff" text-anchor="end">¥0</text>
+      <text x="20" y="200" font-size="10" fill="#8c97a8">сб</text>
+      <rect x="73" y="194" width="206" height="4" rx="2" fill="#1b2c4c"/>
+      <text x="344" y="200" font-size="10" fill="#cfe0ff" text-anchor="end">¥0</text>
 
-      <text x="20" y="278" font-size="10" fill="#8c97a8">вс</text>
-      <rect x="73" y="272" width="206" height="4" rx="2" fill="#1b2c4c"/>
-      <rect x="73" y="272" width="21" height="4" rx="2" fill="#6f93ff"/>
-      <text x="344" y="278" font-size="10" fill="#cfe0ff" text-anchor="end">¥0.658</text>
+      <text x="20" y="216" font-size="10" fill="#8c97a8">вс</text>
+      <rect x="73" y="210" width="206" height="4" rx="2" fill="#1b2c4c"/>
+      <rect x="73" y="210" width="21" height="4" rx="2" fill="#6f93ff"/>
+      <text x="344" y="216" font-size="10" fill="#cfe0ff" text-anchor="end">¥0.658</text>
 
-      <text x="20" y="294" font-size="10" fill="#8c97a8">пн</text>
-      <rect x="73" y="288" width="206" height="4" rx="2" fill="#1b2c4c"/>
-      <text x="344" y="294" font-size="10" fill="#cfe0ff" text-anchor="end">¥0</text>
+      <text x="20" y="232" font-size="10" fill="#8c97a8">пн</text>
+      <rect x="73" y="226" width="206" height="4" rx="2" fill="#1b2c4c"/>
+      <text x="344" y="232" font-size="10" fill="#cfe0ff" text-anchor="end">¥0</text>
 
-      <text x="20" y="310" font-size="10" fill="#8c97a8">вт</text>
-      <rect x="73" y="304" width="206" height="4" rx="2" fill="#1b2c4c"/>
-      <rect x="73" y="304" width="6" height="4" rx="2" fill="#6f93ff"/>
-      <text x="344" y="310" font-size="10" fill="#cfe0ff" text-anchor="end">¥0.177</text>
+      <text x="20" y="248" font-size="10" fill="#8c97a8">вт</text>
+      <rect x="73" y="242" width="206" height="4" rx="2" fill="#1b2c4c"/>
+      <rect x="73" y="242" width="6" height="4" rx="2" fill="#6f93ff"/>
+      <text x="344" y="248" font-size="10" fill="#cfe0ff" text-anchor="end">¥0.177</text>
 
-      <text x="20" y="326" font-size="10" fill="#8c97a8">ср</text>
-      <rect x="73" y="320" width="206" height="4" rx="2" fill="#1b2c4c"/>
-      <text x="344" y="326" font-size="10" fill="#cfe0ff" text-anchor="end">¥0</text>
+      <text x="20" y="264" font-size="10" fill="#8c97a8">ср</text>
+      <rect x="73" y="258" width="206" height="4" rx="2" fill="#1b2c4c"/>
+      <text x="344" y="264" font-size="10" fill="#cfe0ff" text-anchor="end">¥0</text>
 
-      <text x="20" y="342" font-size="10" fill="#8c97a8">чт</text>
-      <rect x="73" y="336" width="206" height="4" rx="2" fill="#1b2c4c"/>
-      <rect x="73" y="336" width="206" height="4" rx="2" fill="#6f93ff"/>
-      <text x="344" y="342" font-size="10" fill="#cfe0ff" text-anchor="end">¥6.43</text>
+      <text x="20" y="280" font-size="10" fill="#8c97a8">чт</text>
+      <rect x="73" y="274" width="206" height="4" rx="2" fill="#1b2c4c"/>
+      <rect x="73" y="274" width="206" height="4" rx="2" fill="#6f93ff"/>
+      <text x="344" y="280" font-size="10" fill="#cfe0ff" text-anchor="end">¥6.43</text>
 
-      <text x="20" y="358" font-size="10" fill="#8c97a8">сегодня</text>
-      <rect x="73" y="352" width="206" height="4" rx="2" fill="#1b2c4c"/>
-      <rect x="73" y="352" width="78" height="4" rx="2" fill="#6f93ff"/>
-      <text x="344" y="358" font-size="10" fill="#eaf0ff" text-anchor="end">¥2.45</text>
+      <text x="20" y="296" font-size="10" fill="#8c97a8">сегодня</text>
+      <rect x="73" y="290" width="206" height="4" rx="2" fill="#1b2c4c"/>
+      <rect x="73" y="290" width="78" height="4" rx="2" fill="#6f93ff"/>
+      <text x="344" y="296" font-size="10" fill="#eaf0ff" text-anchor="end">¥2.45</text>
 
-      <text x="20" y="380" font-size="11.5" fill="#9fb4d8">За 7 дней</text>
-      <text x="344" y="380" font-size="15" font-weight="700" fill="#eaf0ff" text-anchor="end">¥9.73</text>
+      <text x="20" y="320" font-size="11.5" fill="#9fb4d8">За 7 дней</text>
+      <text x="344" y="320" font-size="15" font-weight="700" fill="#eaf0ff" text-anchor="end">¥9.73</text>
 
-      <text x="20" y="398" font-size="10" fill="#6f86ad">≈ расход сессий, разложенный по дням по числу сообщений.</text>
+      <text x="20" y="342" font-size="11.5" fill="#9fb4d8">Баланс</text>
+      <text x="344" y="342" font-size="11.5" fill="#cfe0ff" text-anchor="end">¥247.42</text>
 
-      <rect x="20" y="414" width="324" height="32" rx="6" fill="#16294a" stroke="#ffffff" stroke-opacity="0.10"/>
-      <text x="34" y="435" font-size="11.5" fill="#8fb4ff">Кабинет DeepSeek</text>
-      <text x="330" y="435" font-size="11.5" fill="#8fb4ff" text-anchor="end">↗</text>
+      <text x="20" y="360" font-size="10" fill="#6f86ad">≈ расход сессий, разложенный по дням по числу сообщений.</text>
+
+      <rect x="20" y="376" width="324" height="32" rx="6" fill="#16294a" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="34" y="397" font-size="11.5" fill="#8fb4ff">Кабинет DeepSeek</text>
+      <text x="330" y="397" font-size="11.5" fill="#8fb4ff" text-anchor="end">↗</text>
     </g>
   </g>
+
   <g font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="11" fill="#5f7396" text-anchor="middle">
-    <text x="198" y="396">Сессия: итог, цена последнего ответа и история с датами</text>
-    <text x="602" y="502">Аккаунт: баланс, расход по дням и ссылка в кабинет</text>
+    <text x="198" y="396">Сессия: итог, цена последнего ответа и история</text>
+    <text x="602" y="464">Аккаунт: расход по дням, баланс и кабинет</text>
   </g>
 </svg>

@@ -44,7 +44,7 @@ const DEFAULTS = { currency: 'CNY', fx: null }
 
 const LOCALES = {
   ru: {
-    title: 'Расход DeepSeek',
+    title: 'Расход сессии',
     session: 'Сессия (с открытия)',
     sessionLifetime: 'Сессия (всего)',
     prompt: 'Последний ответ',
@@ -66,13 +66,12 @@ const LOCALES = {
     nextOffPeak: 'До off-peak',
     schedule: 'Пиковые часы',
     windows: 'Окна (ваше время)',
-    localNote: 'В пиковые часы тариф DeepSeek ×2, в остальное время — базовый.',
+    localNote: 'В пиковые часы тариф ×2.',
     cabinet: 'Кабинет DeepSeek',
     history: 'История сессии',
     daily: 'Расход по дням',
     week: 'За 7 дней',
     today: 'сегодня',
-    account: 'Аккаунт',
     approx: '≈ расход сессий, разложенный по дням по числу сообщений.',
     needBackend: 'Нужна серверная половина плагина — без неё данных нет.',
     settingsSub: 'Валюта, в которой считаются расходы и баланс.',
@@ -84,7 +83,7 @@ const LOCALES = {
       `DeepSeek ≈ сессия ${session} · ответ ${answer} · ${tier}, смена через ${change} · ${input} in / ${cache} cache / ${output} out`,
   },
   en: {
-    title: 'DeepSeek spend',
+    title: 'Session spend',
     session: 'Session (since open)',
     sessionLifetime: 'Session (total)',
     prompt: 'Last answer',
@@ -106,13 +105,12 @@ const LOCALES = {
     nextOffPeak: 'Until off-peak',
     schedule: 'Peak hours',
     windows: 'Windows (your time)',
-    localNote: 'Peak hours carry DeepSeek’s ×2 rate; all other hours use the base rate.',
+    localNote: 'Peak hours are billed at ×2.',
     cabinet: 'DeepSeek console',
     history: 'Session history',
     daily: 'Spend by day',
     week: 'Last 7 days',
     today: 'today',
-    account: 'Account',
     approx: '≈ session spend split across days by message counts.',
     needBackend: 'Needs the plugin backend half — the data is unavailable without it.',
     settingsSub: 'The currency every spend and balance figure is shown in.',
@@ -124,7 +122,7 @@ const LOCALES = {
       `DeepSeek ≈ session ${session} · answer ${answer} · ${tier}, switches in ${change} · ${input} in / ${cache} cache / ${output} out`,
   },
   zh: {
-    title: 'DeepSeek 花费',
+    title: '会话花费',
     session: '会话（自打开以来）',
     sessionLifetime: '会话（总计）',
     prompt: '上次回复',
@@ -146,13 +144,12 @@ const LOCALES = {
     nextOffPeak: '距非高峰',
     schedule: '高峰时段',
     windows: '时段（本地时间）',
-    localNote: '高峰时段 DeepSeek 价格为 ×2，其余时间为基础价。',
+    localNote: '高峰时段价格 ×2。',
     cabinet: 'DeepSeek 控制台',
     history: '会话历史',
     daily: '按天花费',
     week: '近 7 天',
     today: '今天',
-    account: '账户',
     approx: '≈ 按消息数把会话花费分摊到每天。',
     needBackend: '需要插件后端，否则没有数据。',
     settingsSub: '花费和余额使用的货币。',
@@ -232,7 +229,7 @@ const CSS = `
 .ds-link:hover{background:var(--chrome-action-hover)}
 .ds-link-cabinet{margin-top:8px;padding:6px 8px;background:var(--chrome-action-hover);
   border:1px solid var(--ui-stroke-secondary);border-radius:6px;font-size:11px}
-.ds-cost-hist{margin-top:4px;max-height:132px;overflow-y:auto}
+.ds-cost-hist{margin-top:4px}
 .ds-cost-hist-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px;
   padding-top:6px;border-top:1px solid var(--ui-stroke-secondary);font-size:10px;color:var(--ui-text-quaternary)}
 .ds-cost-hist-row{display:flex;justify-content:space-between;gap:8px;font-size:10px;line-height:17px;color:var(--ui-text-tertiary)}
@@ -842,8 +839,6 @@ function PeakChip({ ctx }) {
             jsx(TimerBar, { tier, now }),
             jsx(Row, { label: t('windows'), value: localWindows(), tone: 'peak' }),
             jsx('div', { className: 'ds-cost-muted', children: t('localNote') }),
-            balance != null ? jsx('div', { className: 'ds-section', children: t('account') }) : null,
-            balance != null ? jsx(Row, { label: t('balance'), value: money(balance) }) : null,
             jsx('div', { className: 'ds-section', children: t('daily') }),
             daily
               ? jsxs('div', {
@@ -870,6 +865,7 @@ function PeakChip({ ctx }) {
                       )
                     ),
                     jsx(Row, { label: t('week'), value: money(daily.total), big: true }),
+                    balance != null ? jsx(Row, { label: t('balance'), value: money(balance) }) : null,
                     jsx('div', { className: 'ds-cost-muted', children: t('approx') })
                   ]
                 })

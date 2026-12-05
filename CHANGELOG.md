@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.1 — 2026-12-05
+
+- Session history no longer scrolls: the latest answers fit the panel as a plain list.
+- The spend popover is titled by scope — **«Расход сессии» / Session spend** — since the model is named on the right.
+- The balance sits directly under the 7-day total; the separate «Аккаунт» section header is gone.
+- The peak-hours note is one line: «В пиковые часы тариф ×2.»
+
 ## 2.2.0 — 2026-12-05
 
 - The spend popover is session-scoped: its history is now **«История сессии» / Session history**, and the balance moved out of it.
