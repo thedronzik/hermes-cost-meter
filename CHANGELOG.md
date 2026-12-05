@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.3 — 2026-12-05
+
+- A fresh session no longer inherits the previous chat's total: the runtime id is trusted only once the new session reports usage of its own, and an answer whose session id does not match the request is discarded.
+- The popover clears its state when the focus moves, so switching chats can't leave the old session's numbers on screen.
+
 ## 2.2.2 — 2026-12-05
 
 - The settings page is mounted **after** the status-bar chips and inside a guard: a failure there can no longer take the whole plugin down (that is what made the chips disappear while the package still looked installed).

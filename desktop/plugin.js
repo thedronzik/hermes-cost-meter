@@ -548,7 +548,11 @@ function useFocused() {
   const busy = useValue(host.state.busy)
   const appModel = useValue(host.state.model)
   const usage = useValue(host.state.focusedUsage)
-  const sid = storedSid || runtimeSid || 'live'
+  // A fresh draft ("Новый сеанс") has no stored id yet, while the runtime id
+  // can still point at the session the user just left. Trust the runtime id
+  // only once the draft reports usage of its own, or the panel would show the
+  // PREVIOUS session's lifetime on an empty chat.
+  const sid = storedSid || (usage ? runtimeSid : null) || 'live'
   const model = usage?.model || appModel || ''
   return { sid, runtimeSid, storedSid, busy, usage: usage || null, model }
 }
@@ -659,12 +663,19 @@ function HistoryList({ items, limit }) {
 function useSummary(ctx, sid, open) {
   const [summary, setSummary] = useState(null)
   useEffect(() => {
-    if (!ctx.rest || !sid || sid === 'live') return undefined
+    if (!ctx.rest || !sid || sid === 'live') {
+      setSummary(null)
+      return undefined
+    }
     let alive = true
     ctx
       .rest(`/summary?session_id=${encodeURIComponent(sid)}`)
       .then(data => {
-        if (alive) setSummary(data || null)
+        if (!alive) return
+        // Never render another session's numbers: the backend answers for the id
+        // it was asked about, and a mismatch means this frame is stale.
+        const answered = data?.session?.ok ? data.session.id : null
+        setSummary(answered && answered !== sid ? null : data || null)
       })
       .catch(() => {
         if (alive) setSummary(null)
