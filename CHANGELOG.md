@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.1 — 2026-12-06
+
+- «Сессия (всего)» now includes delegated subagents. They run as their own session rows linked by `parent_session_id`, and the parent's counters exclude them, so the figure understated every delegated turn. The backend rolls up all descendants (`cost_usd`) and the popover adds a `Сабагенты · N` row with their share.
+- The per-answer price and history stay per focused session — subagent ticks arrive under their own session ids. The 7-day block already summed every session, so it needed no change.
+
 ## 2.3.0 — 2026-12-05
 
 - **The UI survives reinstall and repair.** The installer now ships the desktop half as a STANDALONE plugin (`desktop-plugins/hermes-cost-meter/`, no opt-in marker) and moves the package source to `desktop.off`, so the Electron shell cannot re-stamp it off after an app restart. The UI is on by default; there is nothing to toggle.

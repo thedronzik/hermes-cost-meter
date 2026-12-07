@@ -169,6 +169,30 @@ def session_cost(session_id: str) -> dict[str, Any]:
 
     if not row:
         return {"ok": False, "error": "not_found"}
+
+    # Subagents run as their own session rows that point back with
+    # parent_session_id; the parent's own counters exclude them, so a session
+    # total that stopped at this row would understate delegated turns.
+    children: tuple = (0, 0, 0, 0, 0, 0)
+    try:
+        connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=3)
+        try:
+            children = connection.execute(
+                "WITH RECURSIVE tree(id) AS ("
+                "  SELECT id FROM sessions WHERE parent_session_id = ?"
+                "  UNION"
+                "  SELECT s.id FROM sessions s JOIN tree t ON s.parent_session_id = t.id"
+                ") "
+                "SELECT COUNT(*), COALESCE(SUM(COALESCE(actual_cost_usd, estimated_cost_usd, 0)), 0), "
+                "       COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), "
+                "       COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(api_call_count), 0) "
+                "FROM sessions WHERE id IN (SELECT id FROM tree)",
+                (session_id,),
+            ).fetchone()
+        finally:
+            connection.close()
+    except sqlite3.Error as exc:
+        return {"ok": False, "error": f"sqlite: {exc}"}
     keys = (
         "id",
         "model",
@@ -182,6 +206,18 @@ def session_cost(session_id: str) -> dict[str, Any]:
     )
     payload = dict(zip(keys, row))
     payload["ok"] = True
+    own_cost = payload.get("actual_cost_usd") or payload.get("estimated_cost_usd") or 0
+    sub_sessions, sub_cost, sub_in, sub_out, sub_cache, sub_calls = children
+    payload["own_cost_usd"] = float(own_cost or 0)
+    payload["subagents"] = {
+        "sessions": int(sub_sessions or 0),
+        "cost_usd": float(sub_cost or 0),
+        "input_tokens": int(sub_in or 0),
+        "output_tokens": int(sub_out or 0),
+        "cache_read_tokens": int(sub_cache or 0),
+        "api_calls": int(sub_calls or 0),
+    }
+    payload["cost_usd"] = payload["own_cost_usd"] + payload["subagents"]["cost_usd"]
     return payload
 
 

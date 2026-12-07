@@ -57,6 +57,7 @@ const LOCALES = {
     none: 'Пока нет данных — отправьте сообщение.',
     empty: '—',
     estimate: '≈ оценка по токенам, тариф DeepSeek.',
+    subagents: 'Сабагенты',
     chipTip: 'Расход DeepSeek: сессия · последний ответ',
     lifetime: 'Итог по всей сессии — колонка Cost в списке сессий.',
     peak: 'пик',
@@ -96,6 +97,7 @@ const LOCALES = {
     none: 'No data yet — send a message.',
     empty: '—',
     estimate: '≈ estimated from tokens at DeepSeek rates.',
+    subagents: 'Subagents',
     chipTip: 'DeepSeek spend: session · last answer',
     lifetime: 'Lifetime total — the Cost column in the session list.',
     peak: 'peak',
@@ -135,6 +137,7 @@ const LOCALES = {
     none: '暂无数据 — 发送消息后显示。',
     empty: '—',
     estimate: '≈ 按 token 与 DeepSeek 价位估算。',
+    subagents: '子代理',
     chipTip: 'DeepSeek 花费：会话 · 上次回复',
     lifetime: '全部会话合计 — 会话列表中的 Cost 列。',
     peak: '高峰',
@@ -713,7 +716,10 @@ function CostChip({ ctx }) {
   const { busy, usage, model, tier, rates, ledger, sid } = useCostState(ctx)
   const summary = useSummary(ctx, sid, open)
 
-  const lifetimeUsd = summary?.session?.ok ? numberOrNull(summary.session.estimated_cost_usd) : null
+  const lifetimeUsd = summary?.session?.ok
+    ? numberOrNull(summary.session.cost_usd != null ? summary.session.cost_usd : summary.session.estimated_cost_usd)
+    : null
+  const subagents = summary?.session?.ok ? summary.session.subagents : null
   const sessionCost = lifetimeUsd != null ? lifetimeUsd : rates && ledger.lastSnap ? ledger.priced : null
   const promptCost = rates ? (busy ? numberOrNull(ledger.live) : numberOrNull(ledger.last)) : null
   const b = buckets(usage)
@@ -752,6 +758,9 @@ function CostChip({ ctx }) {
               ]
             }),
             jsx(Row, { label: lifetimeUsd != null ? t('sessionLifetime') : t('session'), value: money(sessionCost), big: true }),
+            subagents && subagents.sessions > 0 && subagents.cost_usd > 0
+              ? jsx(Row, { label: `${t('subagents')} · ${subagents.sessions}`, value: money(subagents.cost_usd) })
+              : null,
             jsx(Row, { label: busy ? t('promptLive') : t('prompt'), value: money(promptCost), big: true }),
             jsx(Row, {
               label: t('tokens'),
