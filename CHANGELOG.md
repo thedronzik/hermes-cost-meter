@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.2 — 2026-12-06
+
+- **Repository hygiene for the install scanner.** Committed `__pycache__/*.pyc` files are gone and ignored, so the scan verdict is `safe` instead of `caution` (caution = HIGH finding = blocked from the web UI on a server install). README: the shell one-liner no longer pipes curl into bash, and a "What it touches" section lists every file and network endpoint.
+
 ## 2.3.1 — 2026-12-06
 
 - «Сессия (всего)» now includes delegated subagents. They run as their own session rows linked by `parent_session_id`, and the parent's counters exclude them, so the figure understated every delegated turn. The backend rolls up all descendants (`cost_usd`) and the popover adds a `Сабагенты · N` row with their share.

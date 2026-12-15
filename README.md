@@ -3,11 +3,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thedronzik/hermes-cost-meter/releases"><img alt="version" src="https://img.shields.io/badge/version-2.3.1-4d6bfe?style=flat-square"></a>
+  <a href="https://github.com/thedronzik/hermes-cost-meter/releases"><img alt="version" src="https://img.shields.io/badge/version-2.3.2-4d6bfe?style=flat-square"></a>
   <img alt="license" src="https://img.shields.io/badge/license-MIT-39d3c3?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6b7fa8?style=flat-square">
   <img alt="hermes" src="https://img.shields.io/badge/Hermes%20Desktop-plugin-8a5cf6?style=flat-square">
-  <a href="CHANGELOG.md"><img alt="changelog" src="https://img.shields.io/badge/changelog-2.3.1-6b7fa8?style=flat-square"></a>
+  <a href="CHANGELOG.md"><img alt="changelog" src="https://img.shields.io/badge/changelog-2.3.2-6b7fa8?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -110,9 +110,20 @@ The one-liners install the desktop half only (no balance, local session total):
 irm https://raw.githubusercontent.com/thedronzik/hermes-cost-meter/main/install.ps1 | iex
 ```
 ```bash
-curl -fsSL https://raw.githubusercontent.com/thedronzik/hermes-cost-meter/main/install.sh | bash
+curl -fsSL -o install.sh https://raw.githubusercontent.com/thedronzik/hermes-cost-meter/main/install.sh
+less install.sh   # read it before running
+bash install.sh
 ```
 </details>
+
+## What it touches
+
+For reviewers (including Hermes' install scanner):
+
+- `<HERMES_HOME>/state.db` — opened **read-only**; only `sessions`, `messages`, `usage_events` are read.
+- DeepSeek API — the balance lookup, using the key already in your Hermes config.
+- `open.er-api.com` — exchange rates for the currency switcher (cached 6 h, with a static fallback).
+- No telemetry, no uploads, no writes outside its own settings keys.
 
 ## Currency
 
