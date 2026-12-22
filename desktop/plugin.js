@@ -47,6 +47,7 @@ const LOCALES = {
     title: 'Расход сессии',
     session: 'Сессия (с открытия)',
     sessionLifetime: 'Сессия (всего)',
+    today: 'Сегодня',
     prompt: 'Последний ответ',
     promptLive: 'Текущий ответ',
     tokens: 'Токены',
@@ -87,6 +88,7 @@ const LOCALES = {
     title: 'Session spend',
     session: 'Session (since open)',
     sessionLifetime: 'Session (total)',
+    today: 'Today',
     prompt: 'Last answer',
     promptLive: 'Current answer',
     tokens: 'Tokens',
@@ -127,6 +129,7 @@ const LOCALES = {
     title: '会话花费',
     session: '会话（自打开以来）',
     sessionLifetime: '会话（总计）',
+    today: '今天',
     prompt: '上次回复',
     promptLive: '当前回复',
     tokens: 'Token',
@@ -690,6 +693,29 @@ function useSummary(ctx, sid, open) {
   return summary
 }
 
+/** Today's spend across every session, fetched when the popover opens. */
+function useToday(ctx, open) {
+  const [usd, setUsd] = useState(null)
+  useEffect(() => {
+    if (!ctx.rest || !open) return undefined
+    let alive = true
+    ctx
+      .rest('/daily?days=1')
+      .then(data => {
+        if (!alive) return
+        const last = data?.ok && Array.isArray(data.days) ? data.days[data.days.length - 1] : null
+        setUsd(numberOrNull(last?.usd))
+      })
+      .catch(() => {
+        if (alive) setUsd(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [open])
+  return usd
+}
+
 /** Balance arrives in its own currency (CNY on DeepSeek); bring it to USD. */
 function balanceUsd(balance) {
   const total = Number(balance?.total)
@@ -715,6 +741,7 @@ function CostChip({ ctx }) {
   const [open, setOpen] = useState(false)
   const { busy, usage, model, tier, rates, ledger, sid } = useCostState(ctx)
   const summary = useSummary(ctx, sid, open)
+  const todayUsd = useToday(ctx, open)
 
   const lifetimeUsd = summary?.session?.ok
     ? numberOrNull(summary.session.cost_usd != null ? summary.session.cost_usd : summary.session.estimated_cost_usd)
@@ -761,6 +788,7 @@ function CostChip({ ctx }) {
             subagents && subagents.sessions > 0 && subagents.cost_usd > 0
               ? jsx(Row, { label: `${t('subagents')} · ${subagents.sessions}`, value: money(subagents.cost_usd) })
               : null,
+            jsx(Row, { label: t('today'), value: money(todayUsd) }),
             jsx(Row, { label: busy ? t('promptLive') : t('prompt'), value: money(promptCost), big: true }),
             jsx(Row, {
               label: t('tokens'),

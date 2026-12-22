@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.0 — 2026-12-06
+
+- **A `Сегодня` row in the spend popover**, between the session total and the last answer.
+- **Spend by day is now rebuilt from the messages, not split by message count.** A long chat's total used to be divided evenly over its messages, so a day where the context was already huge landed almost nothing on it (¥1.0 instead of ¥2.63 on the console). Each answer is now billed as its context at the cache-read rate plus its own output, and doubled inside DeepSeek's peak window (Beijing weekday 09–12, 14–18) — the multiplier Hermes' stored estimate does not apply. Checked against the provider console: ¥2.89 vs ¥2.63 for the same day.
+- Session totals are unchanged: they remain Hermes' own figures from `state.db` (off-peak rates), so a session that ran through peak hours will still read below the bill; `Сегодня` and the 7-day block are the ones that track the console.
+
 ## 2.3.2 — 2026-12-06
 
 - **Repository hygiene for the install scanner.** Committed `__pycache__/*.pyc` files are gone and ignored, so the scan verdict is `safe` instead of `caution` (caution = HIGH finding = blocked from the web UI on a server install). README: the shell one-liner no longer pipes curl into bash, and a "What it touches" section lists every file and network endpoint.

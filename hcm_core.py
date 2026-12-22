@@ -221,13 +221,49 @@ def session_cost(session_id: str) -> dict[str, Any]:
     return payload
 
 
+# DeepSeek list prices in USD per token: (cache-read, output). Hermes stores
+# its estimate at the OFF-PEAK rate; during Beijing peak hours the bill is 2x,
+# which is why a session total can sit well under the console figure.
+CHARS_PER_TOKEN = 3.6
+_DEEPSEEK_FLASH = (0.003 / 1_000_000, 0.60 / 1_000_000)
+_DEEPSEEK_PRO = (0.022 / 1_000_000, 1.98 / 1_000_000)
+
+
+def _rates_for(model: str | None) -> tuple[float, float] | None:
+    name = (model or "").lower()
+    if not name.startswith("deepseek"):
+        return None
+    return _DEEPSEEK_PRO if "pro" in name else _DEEPSEEK_FLASH
+
+
+def peak_factor(ts: float) -> float:
+    """2.0 inside DeepSeek's peak window (Beijing weekday 09-12, 14-18), else 1.0."""
+    moment = datetime.fromtimestamp(ts, tz=BEIJING)
+    if moment.weekday() >= 5:
+        return 1.0
+    minutes = moment.hour * 60 + moment.minute
+    return 2.0 if any(lo <= minutes < hi for lo, hi in PEAK_WINDOWS) else 1.0
+
+
+def _message_cost(prev_context_chars: int, answer_chars: int, rates: tuple[float, float], ts: float) -> float:
+    cache_read, output = rates
+    context_tokens = prev_context_chars / CHARS_PER_TOKEN
+    answer_tokens = answer_chars / CHARS_PER_TOKEN
+    return (context_tokens * cache_read + answer_tokens * output) * peak_factor(ts)
+
+
 def daily_spend(days: int = 7) -> dict[str, Any]:
     """Spend per local day for the last ``days`` days, across all sessions.
 
-    ``state.db`` stores cost per session, not per turn, so a session that spans
-    several days is split in proportion to how many of its messages fall on each
-    day. Sessions with no stored messages fall back to their last activity day.
-    The numbers are therefore an allocation of Hermes' own estimate, not a bill.
+    ``state.db`` keeps cost per session, not per call, so a day's figure is
+    reconstructed from the messages themselves: each answer is billed as its
+    context (cache-read rate) plus its own output, and doubled when it fell
+    inside DeepSeek's peak window. That reproduces the provider console far
+    better than splitting a session total by message count — long chats made
+    mostly of history used to land almost nothing on the day they ran.
+    Sessions whose model is not a DeepSeek one fall back to the old
+    proportional split; sessions without messages fall back to their last
+    activity day. Treat the numbers as a close estimate, not an invoice.
     """
     database = hermes_home() / "state.db"
     if not database.exists():
@@ -238,34 +274,63 @@ def daily_spend(days: int = 7) -> dict[str, Any]:
     first = today - timedelta(days=days - 1)
     window = [(first + timedelta(days=offset)).isoformat() for offset in range(days)]
     buckets = {day: 0.0 for day in window}
+    window_start = datetime.combine(first, dtime.min).astimezone().timestamp()
 
     try:
         connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=3)
         try:
             sessions = connection.execute(
-                "SELECT id, COALESCE(actual_cost_usd, estimated_cost_usd, 0), last_activity_at "
-                "FROM sessions WHERE COALESCE(actual_cost_usd, estimated_cost_usd, 0) > 0"
+                "SELECT id, COALESCE(actual_cost_usd, estimated_cost_usd, 0), last_activity_at, model "
+                "FROM sessions WHERE COALESCE(actual_cost_usd, estimated_cost_usd, 0) > 0 "
+                "AND COALESCE(last_activity_at, 0) >= ?",
+                (window_start,),
             ).fetchall()
-            if not sessions:
-                return {"ok": True, "days": [], "total": 0.0, "approximate": True}
             counts = connection.execute(
                 "SELECT m.session_id, date(m.timestamp, 'unixepoch', 'localtime') AS day, COUNT(*) "
                 "FROM messages m JOIN sessions s ON s.id = m.session_id "
                 "WHERE COALESCE(s.actual_cost_usd, s.estimated_cost_usd, 0) > 0 "
                 "GROUP BY m.session_id, day"
             ).fetchall()
+            per_session: dict[str, dict[str, int]] = {}
+            for session_id, day, count in counts:
+                if day:
+                    per_session.setdefault(session_id, {})[day] = int(count or 0)
+
+            unmodelled: list[tuple[str, float, Any]] = []
+            for session_id, cost, last_activity, model in sessions:
+                rates = _rates_for(model)
+                if rates is None:
+                    unmodelled.append((session_id, float(cost or 0), last_activity))
+                    continue
+                messages = connection.execute(
+                    "SELECT role, COALESCE(length(content), 0) + COALESCE(length(reasoning), 0) "
+                    "+ COALESCE(length(reasoning_content), 0) + COALESCE(length(tool_calls), 0), timestamp "
+                    "FROM messages WHERE session_id = ? ORDER BY id",
+                    (session_id,),
+                ).fetchall()
+                context = 0
+                for role, size, stamp in messages:
+                    size = int(size or 0)
+                    if role == "assistant" and stamp:
+                        day = datetime.fromtimestamp(float(stamp)).astimezone().date().isoformat()
+                        if day in buckets:
+                            buckets[day] += _message_cost(context, size, rates, float(stamp))
+                    context += size
+                if not messages:
+                    # Nothing on record: attribute the whole session to its last activity.
+                    if last_activity:
+                        try:
+                            day = datetime.fromtimestamp(float(last_activity)).date().isoformat()
+                        except (ValueError, OSError, OverflowError):
+                            continue
+                        if day in buckets:
+                            buckets[day] += float(cost or 0)
         finally:
             connection.close()
     except sqlite3.Error as exc:
         return {"ok": False, "error": f"sqlite: {exc}"}
 
-    per_session: dict[str, dict[str, int]] = {}
-    for session_id, day, count in counts:
-        if day:
-            per_session.setdefault(session_id, {})[day] = int(count or 0)
-
-    for session_id, cost, last_activity in sessions:
-        cost = float(cost or 0)
+    for session_id, cost, last_activity in unmodelled:
         by_day = per_session.get(session_id) or {}
         total = sum(by_day.values())
         if total:
@@ -273,7 +338,6 @@ def daily_spend(days: int = 7) -> dict[str, Any]:
                 if day in buckets:
                     buckets[day] += cost * count / total
             continue
-        # No messages on record: attribute the whole session to its last activity.
         if last_activity:
             try:
                 day = datetime.fromtimestamp(float(last_activity)).date().isoformat()
