@@ -8,7 +8,7 @@
  * estimate at the current FX rate (refreshed every 6 hours).
  *
  * Surfaces:
- *   statusBar.right — session · last answer, popover with balance + settings
+ *   statusBar.right — session · last prompt, popover with balance + settings
  *   statusBar.right — peak / off-peak chip with a progress bar
  *   palette         — "DeepSeek spend" toast
  *
@@ -48,8 +48,7 @@ const LOCALES = {
     session: 'Сессия (с открытия)',
     sessionLifetime: 'Всего',
     today: 'Сегодня',
-    prompt: 'Последний ответ',
-    promptLive: 'Текущий ответ',
+    prompt: 'Последний промт',
     tokens: 'Токены',
     input: 'вход',
     cacheRead: 'кэш',
@@ -59,7 +58,7 @@ const LOCALES = {
     empty: '—',
     estimate: '≈ оценка по токенам, тариф DeepSeek.',
     subagents: 'Сабагенты',
-    chipTip: 'Расход DeepSeek: сессия · последний ответ',
+    chipTip: 'Расход DeepSeek: сессия · последний промт',
     lifetime: 'Итог по всей сессии — колонка Cost в списке сессий.',
     peak: 'пик',
     offPeak: 'off-peak',
@@ -83,16 +82,15 @@ const LOCALES = {
     yesterday: 'вчера',
     currency: 'Валюта',
     balance: 'Баланс',
-    paletteLine: (session, answer, tier, change, input, cache, output) =>
-      `DeepSeek ≈ сессия ${session} · ответ ${answer} · ${tier}, смена через ${change} · ${input} in / ${cache} cache / ${output} out`,
+    paletteLine: (session, prompt, tier, change, input, cache, output) =>
+      `DeepSeek ≈ сессия ${session} · промт ${prompt} · ${tier}, смена через ${change} · ${input} in / ${cache} cache / ${output} out`,
   },
   en: {
     title: 'Session spend',
     session: 'Session (since open)',
     sessionLifetime: 'Total',
     today: 'Today',
-    prompt: 'Last answer',
-    promptLive: 'Current answer',
+    prompt: 'Last prompt',
     tokens: 'Tokens',
     input: 'input',
     cacheRead: 'cache',
@@ -102,7 +100,7 @@ const LOCALES = {
     empty: '—',
     estimate: '≈ estimated from tokens at DeepSeek rates.',
     subagents: 'Subagents',
-    chipTip: 'DeepSeek spend: session · last answer',
+    chipTip: 'DeepSeek spend: session · last prompt',
     lifetime: 'Lifetime total — the Cost column in the session list.',
     peak: 'peak',
     offPeak: 'off-peak',
@@ -126,16 +124,15 @@ const LOCALES = {
     yesterday: 'yesterday',
     currency: 'Currency',
     balance: 'Balance',
-    paletteLine: (session, answer, tier, change, input, cache, output) =>
-      `DeepSeek ≈ session ${session} · answer ${answer} · ${tier}, switches in ${change} · ${input} in / ${cache} cache / ${output} out`,
+    paletteLine: (session, prompt, tier, change, input, cache, output) =>
+      `DeepSeek ≈ session ${session} · prompt ${prompt} · ${tier}, switches in ${change} · ${input} in / ${cache} cache / ${output} out`,
   },
   zh: {
     title: '会话花费',
     session: '会话（自打开以来）',
     sessionLifetime: '总计',
     today: '今天',
-    prompt: '上次回复',
-    promptLive: '当前回复',
+    prompt: '上次提问',
     tokens: 'Token',
     input: '输入',
     cacheRead: '缓存',
@@ -145,7 +142,7 @@ const LOCALES = {
     empty: '—',
     estimate: '≈ 按 token 与 DeepSeek 价位估算。',
     subagents: '子代理',
-    chipTip: 'DeepSeek 花费：会话 · 上次回复',
+    chipTip: 'DeepSeek 花费：会话 · 上次提问',
     lifetime: '全部会话合计 — 会话列表中的 Cost 列。',
     peak: '高峰',
     offPeak: '非高峰',
@@ -169,8 +166,8 @@ const LOCALES = {
     yesterday: '昨天',
     currency: '货币',
     balance: '余额',
-    paletteLine: (session, answer, tier, change, input, cache, output) =>
-      `DeepSeek ≈ 会话 ${session} · 回复 ${answer} · ${tier}，${change}后切换 · ${input} 输入 / ${cache} 缓存 / ${output} 输出`,
+    paletteLine: (session, prompt, tier, change, input, cache, output) =>
+      `DeepSeek ≈ 会话 ${session} · 提问 ${prompt} · ${tier}，${change}后切换 · ${input} 输入 / ${cache} 缓存 / ${output} 输出`,
   }
 }
 
@@ -354,7 +351,7 @@ function numberOrNull(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-// Per-session ledger: last snapshot, priced spend, live/last answer, history.
+// Per-session ledger: last usage snapshot, priced spend, live/last prompt, history.
 const ledgers = new Map()
 // Repaint signal for event-driven module state.
 const $tick = atom(0)
@@ -698,20 +695,25 @@ function useSummary(ctx, sid, open) {
       return undefined
     }
     let alive = true
-    ctx
-      .rest(`/summary?session_id=${encodeURIComponent(sid)}`)
-      .then(data => {
-        if (!alive) return
-        // Never render another session's numbers: the backend answers for the id
-        // it was asked about, and a mismatch means this frame is stale.
-        const answered = data?.session?.ok ? data.session.id : null
-        setSummary(answered && answered !== sid ? null : data || null)
-      })
-      .catch(() => {
-        if (alive) setSummary(null)
-      })
+    const pull = () => {
+      ctx
+        .rest(`/summary?session_id=${encodeURIComponent(sid)}`)
+        .then(data => {
+          if (!alive) return
+          // Never render another session's numbers: the backend answers for the
+          // id it was asked about, and a mismatch means this frame is stale.
+          const answered = data?.session?.ok ? data.session.id : null
+          setSummary(answered && answered !== sid ? null : data || null)
+        })
+        .catch(() => {
+          if (alive) setSummary(null)
+        })
+    }
+    pull()
+    const timer = setInterval(pull, open ? 5000 : 15000)
     return () => {
       alive = false
+      clearInterval(timer)
     }
   }, [sid, open])
   return summary
@@ -740,35 +742,32 @@ function useCostState(ctx) {
 function CostChip({ ctx }) {
   const t = useT()
   const [open, setOpen] = useState(false)
-  const { busy, usage, model, tier, rates, ledger, sid } = useCostState(ctx)
+  const { busy, usage, model, rates, ledger, sid } = useCostState(ctx)
   const summary = useSummary(ctx, sid, open)
-  // The session panel is strictly about THIS session: today's figure is its own.
-  const todayUsd = summary?.session?.ok ? numberOrNull(summary.session.today_usd) : null
+  const backend = summary?.session?.ok ? summary.session : null
 
-  const lifetimeUsd = summary?.session?.ok
-    ? numberOrNull(summary.session.cost_usd != null ? summary.session.cost_usd : summary.session.estimated_cost_usd)
-    : null
-  const subagents = summary?.session?.ok ? summary.session.subagents : null
-  const sessionCost = lifetimeUsd != null ? lifetimeUsd : rates && ledger.lastSnap ? ledger.priced : null
-  // «Последний ответ» is the last answer that actually finished: keep showing
-  // it while a new turn streams. When the live ledger never saw this session
-  // (opened later, or the plugin was restarted), fall back to the backend's
-  // price for that answer, so only a session with no finished answer is «—».
-  const summaryLast = summary?.session?.ok ? numberOrNull(summary.session.last_answer_usd) : null
-  const promptCost = numberOrNull(ledger.last) != null ? numberOrNull(ledger.last) : summaryLast
-  const b = buckets(usage)
-  const callsCount = usage
-    ? String(b.calls)
-    : summary?.session?.ok && summary.session.api_calls != null
-      ? String(summary.session.api_calls)
-      : t('empty')
-  // Rows come from the backend when it has them: same per-answer model as the
-  // «Сегодня» row, so their sum matches it. The live ledger is only a fallback.
-  const backendTurns =
-    summary?.session?.ok && Array.isArray(summary.session.turns) && summary.session.turns.length
-      ? summary.session.turns.map(turn => ({ ts: Number(turn.ts) * 1000, usd: turn.usd, calls: Number(turn.calls) || 0 }))
+  // The session panel is strictly about THIS session. The backend is the source
+  // of truth whenever it answers; the live ledger only covers the gap while
+  // /summary is unavailable (standalone UI, backend still starting).
+  const sessionTotalUsd = backend
+    ? numberOrNull(backend.cost_usd != null ? backend.cost_usd : backend.estimated_cost_usd)
+    : rates && ledger.lastSnap
+      ? ledger.priced
       : null
-  const history = backendTurns || ledger.history || []
+  const todayUsd = backend ? numberOrNull(backend.today_usd) : null
+  // «Последний промт» = the last user prompt's turn: all model calls it took,
+  // summed — exactly the last row of the history list.
+  const lastPromptUsd = backend ? numberOrNull(backend.last_prompt_usd) : numberOrNull(ledger.last)
+  const subagents = backend ? backend.subagents : null
+  const tokenBuckets = buckets(usage)
+  const apiCallsLabel = backend && backend.api_calls != null
+    ? String(backend.api_calls)
+    : usage
+      ? String(tokenBuckets.calls)
+      : t('empty')
+  const historyRows = backend && Array.isArray(backend.turns) && backend.turns.length
+    ? backend.turns.map(turn => ({ ts: Number(turn.ts) * 1000, usd: turn.usd, calls: Number(turn.calls) || 0 }))
+    : ledger.history || []
 
   const chip = jsxs('button', {
     type: 'button',
@@ -777,9 +776,9 @@ function CostChip({ ctx }) {
     'aria-label': t('chipTip'),
     children: [
       jsx('span', { className: 'ds-cost-dot', 'aria-hidden': true }),
-      jsx('span', { className: 'ds-cost-session', children: money(sessionCost) }),
+      jsx('span', { className: 'ds-cost-session', children: money(sessionTotalUsd) }),
       jsx('span', { className: 'ds-cost-sep', 'aria-hidden': true, children: '·' }),
-      jsx('span', { children: money(promptCost) })
+      jsx('span', { children: money(lastPromptUsd) })
     ]
   })
 
@@ -802,13 +801,13 @@ function CostChip({ ctx }) {
                 jsx('span', { className: 'ds-cost-head-model', title: model, children: model })
               ]
             }),
-            jsx(Row, { label: lifetimeUsd != null ? t('sessionLifetime') : t('session'), value: money(sessionCost), big: true }),
+            jsx(Row, { label: backend ? t('sessionLifetime') : t('session'), value: money(sessionTotalUsd), big: true }),
             subagents && subagents.sessions > 0 && subagents.cost_usd > 0
               ? jsx(Row, { label: `${t('subagents')} · ${subagents.sessions}`, value: money(subagents.cost_usd) })
               : null,
             jsx(Row, { label: t('today'), value: money(todayUsd) }),
-            jsx(Row, { label: t('prompt'), value: money(promptCost), big: true }),
-            jsx(Row, { label: t('calls'), value: callsCount }),
+            jsx(Row, { label: t('prompt'), value: money(lastPromptUsd), big: true }),
+            jsx(Row, { label: t('calls'), value: apiCallsLabel }),
             jsx('div', { className: 'ds-cost-muted', children: t('estimate') }),
             jsxs('div', {
               className: 'ds-cost-row',
@@ -835,8 +834,8 @@ function CostChip({ ctx }) {
                 })
               ]
             }),
-            lifetimeUsd == null ? jsx('div', { className: 'ds-cost-muted', children: t('lifetime') }) : null,
-            history.length ? jsx(HistoryList, { items: history, limit: 50 }) : jsx('div', { className: 'ds-cost-muted', children: t('none') }),
+            sessionTotalUsd == null ? jsx('div', { className: 'ds-cost-muted', children: t('lifetime') }) : null,
+            historyRows.length ? jsx(HistoryList, { items: historyRows, limit: 50 }) : jsx('div', { className: 'ds-cost-muted', children: t('none') }),
 
           ]
         })

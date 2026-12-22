@@ -219,14 +219,15 @@ def session_cost(session_id: str) -> dict[str, Any]:
     }
     payload["cost_usd"] = payload["own_cost_usd"] + payload["subagents"]["cost_usd"]
     try:
-        calls = _session_calls(database, session_id)
+        turns = _session_turns(database, session_id)
     except sqlite3.Error:
-        calls = {"turns": [], "today_usd": None, "last": None}
-    payload["today_usd"] = calls["today_usd"]
-    payload["turns"] = calls["turns"]
-    last = calls["last"]
-    payload["last_answer_usd"] = round(last["usd"], 8) if last else None
-    payload["last_answer_at"] = last["ts"] if last else None
+        turns = {"turns": [], "today_usd": None, "last_prompt": None}
+    payload["today_usd"] = turns["today_usd"]
+    payload["turns"] = turns["turns"]
+    last = turns["last_prompt"]
+    payload["last_prompt_usd"] = round(last["usd"], 8) if last else None
+    payload["last_prompt_at"] = last["ts"] if last else None
+    payload["last_prompt_calls"] = last["calls"] if last else None
     return payload
 
 
@@ -268,7 +269,7 @@ def _message_cost(prev_context_chars: int, answer_chars: int, rates: tuple[float
     return context_tokens * cache_read + answer_tokens * output
 
 
-def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str, Any]:
+def _session_turns(database: Path, session_id: str, limit: int = 50) -> dict[str, Any]:
     """Group the session's model calls by the user prompt that triggered them.
 
     Each turn carries the prompt's timestamp, how many model calls it took and
@@ -276,7 +277,7 @@ def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str
     flat rate). ``today_usd`` is the sum of today's turns, so the history rows
     and the "today" row are the same arithmetic.
     """
-    empty: dict[str, Any] = {"turns": [], "today_usd": None, "last": None}
+    empty: dict[str, Any] = {"turns": [], "today_usd": None, "last_prompt": None}
     connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=3)
     try:
         row = connection.execute("SELECT model FROM sessions WHERE id = ?", (session_id,)).fetchone()
@@ -295,7 +296,6 @@ def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str
         context = 0
         turns: list[dict[str, Any]] = []
         current: dict[str, Any] | None = None
-        last_answer: dict[str, Any] | None = None
         for role, size, stamp in messages:
             size = int(size or 0)
             stamp = float(stamp) if stamp else 0.0
@@ -309,7 +309,6 @@ def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str
                 usd = _message_cost(context, size, rates, stamp)
                 current["calls"] += 1
                 current["usd"] += usd
-                last_answer = {"usd": usd, "ts": stamp}
             context += size
         turns = [t for t in turns if t["calls"] > 0]
         if not turns:
@@ -322,7 +321,7 @@ def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str
         return {
             "turns": [{"ts": t["ts"], "calls": t["calls"], "usd": round(t["usd"], 8)} for t in shown],
             "today_usd": round(today_total, 6),
-            "last": last_answer,
+            "last_prompt": shown[-1],
         }
     finally:
         connection.close()

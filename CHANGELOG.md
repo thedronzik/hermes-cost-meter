@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.6.0 — 2026-12-06
+
+- **`Последний ответ` → `Последний промт`** (en `Last prompt`, zh `上次提问`), and it now means exactly what its name says: the last user prompt's turn — every model call it took, summed — i.e. the last row of the history list. Before, the chip showed the live ledger's price of a *single* answer while history showed the whole prompt, so the two could differ by an order of magnitude (¥0.026 vs ¥1.57).
+- The chip, the popover rows and the history now all read `/summary` (single source); the live ledger is only a fallback when the backend is unreachable. `/summary` is polled every 15 s (5 s while the popover is open) so the chip stops drifting between opens.
+- Backend: `last_answer_usd/at` → `last_prompt_usd/at/calls`; `_session_calls` → `_session_turns`. UI: `promptCost` → `lastPromptUsd`, `backendTurns` → `historyRows`, `lifetimeUsd` → `sessionTotalUsd`, `callsCount` → `apiCallsLabel`, `b` → `tokenBuckets`, dead `promptLive` keys removed.
+
 ## 2.5.2 — 2026-12-06
 
 - History rows spell out the count: `14:05 (6 ходов)` (ru, plural-aware: ход / хода / ходов; en `(6 turns)`; zh `(6 步)`).
