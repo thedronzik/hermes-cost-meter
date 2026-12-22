@@ -221,13 +221,9 @@ def session_cost(session_id: str) -> dict[str, Any]:
     try:
         calls = _session_calls(database, session_id)
     except sqlite3.Error:
-        calls = {"answers": [], "today_usd": None, "today_answers": 0,
-                 "today_rest_usd": 0.0, "today_rest_count": 0, "last": None}
+        calls = {"turns": [], "today_usd": None, "last": None}
     payload["today_usd"] = calls["today_usd"]
-    payload["today_answers"] = calls["today_answers"]
-    payload["today_rest_usd"] = calls["today_rest_usd"]
-    payload["today_rest_count"] = calls["today_rest_count"]
-    payload["answers"] = calls["answers"]
+    payload["turns"] = calls["turns"]
     last = calls["last"]
     payload["last_answer_usd"] = round(last["usd"], 8) if last else None
     payload["last_answer_at"] = last["ts"] if last else None
@@ -273,14 +269,14 @@ def _message_cost(prev_context_chars: int, answer_chars: int, rates: tuple[float
 
 
 def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str, Any]:
-    """One scan over the session's own messages, priced with the call model.
+    """Group the session's model calls by the user prompt that triggered them.
 
-    Returns the last ``limit`` finished answers, today's total over ALL of the
-    session's answers, and the last one — so the history rows, the "last
-    answer" row and the "today" row are always the same arithmetic and add up.
+    Each turn carries the prompt's timestamp, how many model calls it took and
+    what those calls cost together (context at cache-read + answer at output,
+    flat rate). ``today_usd`` is the sum of today's turns, so the history rows
+    and the "today" row are the same arithmetic.
     """
-    empty: dict[str, Any] = {"answers": [], "today_usd": None, "today_answers": 0,
-                             "today_rest_usd": 0.0, "today_rest_count": 0, "last": None}
+    empty: dict[str, Any] = {"turns": [], "today_usd": None, "last": None}
     connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=3)
     try:
         row = connection.execute("SELECT model FROM sessions WHERE id = ?", (session_id,)).fetchone()
@@ -297,31 +293,36 @@ def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str
             (session_id,),
         ).fetchall()
         context = 0
-        answers: list[dict[str, Any]] = []
-        today_total = 0.0
-        today_count = 0
-        today_answers: list[float] = []
+        turns: list[dict[str, Any]] = []
+        current: dict[str, Any] | None = None
+        last_answer: dict[str, Any] | None = None
         for role, size, stamp in messages:
             size = int(size or 0)
-            if role == "assistant" and stamp and size > 0:
-                usd = _message_cost(context, size, rates, float(stamp))
-                answers.append({"ts": float(stamp), "usd": usd})
-                if datetime.fromtimestamp(float(stamp)).astimezone().date().isoformat() == today:
-                    today_total += usd
-                    today_count += 1
-                    today_answers.append(usd)
+            stamp = float(stamp) if stamp else 0.0
+            if role == "user" and stamp:
+                current = {"ts": stamp, "calls": 0, "usd": 0.0}
+                turns.append(current)
+            elif role == "assistant" and stamp:
+                if current is None:
+                    current = {"ts": stamp, "calls": 0, "usd": 0.0}
+                    turns.append(current)
+                usd = _message_cost(context, size, rates, stamp)
+                current["calls"] += 1
+                current["usd"] += usd
+                last_answer = {"usd": usd, "ts": stamp}
             context += size
-        if not answers:
+        turns = [t for t in turns if t["calls"] > 0]
+        if not turns:
             return empty
-        shown = answers[-limit:]
-        shown_today = [a for a in shown if datetime.fromtimestamp(a["ts"]).astimezone().date().isoformat() == today]
+        today_total = sum(
+            t["usd"] for t in turns
+            if datetime.fromtimestamp(t["ts"]).astimezone().date().isoformat() == today
+        )
+        shown = turns[-limit:]
         return {
-            "answers": [{"ts": a["ts"], "usd": round(a["usd"], 8)} for a in shown],
+            "turns": [{"ts": t["ts"], "calls": t["calls"], "usd": round(t["usd"], 8)} for t in shown],
             "today_usd": round(today_total, 6),
-            "today_answers": today_count,
-            "today_rest_usd": round(today_total - sum(a["usd"] for a in shown_today), 6),
-            "today_rest_count": today_count - len(shown_today),
-            "last": answers[-1],
+            "last": last_answer,
         }
     finally:
         connection.close()

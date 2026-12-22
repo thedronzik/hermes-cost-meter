@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.0 — 2026-12-06
+
+- **History is grouped by your prompt, not by model call.** Each row is one prompt: `Число/время` of the prompt, how many model calls it took, and the total price of all those calls. The backend builds `turns` (messages are split on `role = user`), so multi-step tool loops collapse into a single line; the sum of today's rows equals `Сегодня`.
+- Removed the "Ещё N ответов сегодня" line.
+
 ## 2.4.9 — 2026-12-06
 
 - **Calibrated against the console.** The peak ×2 multiplier is gone (it made the key total ¥5.35 against ¥3.24 billed) and the chars-per-token factor moved 3.6 → 4.2 (calibrated on single-day sessions against Hermes' own token counts). Key-wide today now reads ≈¥3.6–3.7 vs the console's ¥3.24.

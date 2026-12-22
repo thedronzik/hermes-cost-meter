@@ -71,7 +71,7 @@ const LOCALES = {
     localNote: 'В пиковые часы тариф ×2.',
     cabinet: 'Кабинет DeepSeek',
     history: 'История сессии',
-    histRest: 'Ещё {n} ответов сегодня (не поместились в 50)',
+    callsShort: 'выз.',
     daily: 'Расход по дням',
     week: 'За 7 дней',
     todayLower: 'сегодня',
@@ -113,7 +113,7 @@ const LOCALES = {
     localNote: 'Peak hours are billed at ×2.',
     cabinet: 'DeepSeek console',
     history: 'Session history',
-    histRest: '{n} more answers today (beyond the last 50)',
+    callsShort: 'calls',
     daily: 'Spend by day',
     week: 'Last 7 days',
     todayLower: 'today',
@@ -155,7 +155,7 @@ const LOCALES = {
     localNote: '高峰时段价格 ×2。',
     cabinet: 'DeepSeek 控制台',
     history: '会话历史',
-    histRest: '今天另有 {n} 条回复（超出最近 50 条）',
+    callsShort: '次调用',
     daily: '按天花费',
     week: '近 7 天',
     todayLower: '今天',
@@ -246,7 +246,8 @@ const CSS = `
 .ds-cost-hist-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px;
   padding-top:6px;border-top:1px solid var(--ui-stroke-secondary);font-size:10px;color:var(--ui-text-quaternary)}
 .ds-cost-hist-row{display:flex;justify-content:space-between;gap:8px;font-size:10px;line-height:17px;color:var(--ui-text-tertiary)}
-.ds-cost-hist-row>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-cost-hist-row>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.ds-cost-hist-calls{flex-shrink:0;color:var(--ui-text-quaternary);font-variant-numeric:tabular-nums}
 .ds-cost-hist-row>span:last-child{flex-shrink:0;font-variant-numeric:tabular-nums;color:var(--ui-text-secondary)}
 .ds-cost-hist-row[data-peak=true]>span:last-child{color:var(--ui-warning,#d97706)}
 .ds-cost-hist-row[data-peak=false]>span:last-child{color:var(--ui-success,#22c55e)}
@@ -638,7 +639,7 @@ function useAccount(ctx, open) {
   return account
 }
 
-/** Oldest first, newest last; each price carries the tier it was billed at. */
+/** One row per user prompt: its stamp, how many model calls it took, its price. */
 function HistoryList({ items, limit }) {
   const t = useT()
   const rows = [...items].sort((a, b) => a.ts - b.ts).slice(-limit)
@@ -666,6 +667,7 @@ function HistoryList({ items, limit }) {
               title: peak ? t('peak') : t('offPeak'),
               children: [
                 jsx('span', { children: historyStamp(item.ts, t) }),
+                item.calls ? jsx('span', { className: 'ds-cost-hist-calls', children: `${item.calls} ${t('callsShort')}` }) : null,
                 jsx('span', { children: money(item.usd) })
               ]
             },
@@ -756,17 +758,11 @@ function CostChip({ ctx }) {
       : t('empty')
   // Rows come from the backend when it has them: same per-answer model as the
   // «Сегодня» row, so their sum matches it. The live ledger is only a fallback.
-  const backendAnswers =
-    summary?.session?.ok && Array.isArray(summary.session.answers) && summary.session.answers.length
-      ? summary.session.answers.map(a => ({ ts: Number(a.ts) * 1000, usd: a.usd }))
+  const backendTurns =
+    summary?.session?.ok && Array.isArray(summary.session.turns) && summary.session.turns.length
+      ? summary.session.turns.map(turn => ({ ts: Number(turn.ts) * 1000, usd: turn.usd, calls: Number(turn.calls) || 0 }))
       : null
-  const history = backendAnswers || ledger.history || []
-  const shownToday = backendAnswers
-    ? history.filter(a => new Date(a.ts).toDateString() === new Date().toDateString()).length
-    : null
-  const restCount = summary?.session?.ok ? Number(summary.session.today_rest_count) || 0 : 0
-  const restUsd = summary?.session?.ok ? numberOrNull(summary.session.today_rest_usd) : null
-  const historyRest = restCount > 0 && restUsd != null
+  const history = backendTurns || ledger.history || []
 
   const chip = jsxs('button', {
     type: 'button',
@@ -835,9 +831,7 @@ function CostChip({ ctx }) {
             }),
             lifetimeUsd == null ? jsx('div', { className: 'ds-cost-muted', children: t('lifetime') }) : null,
             history.length ? jsx(HistoryList, { items: history, limit: 50 }) : jsx('div', { className: 'ds-cost-muted', children: t('none') }),
-            historyRest
-              ? jsx(Row, { label: t('histRest').replace('{n}', String(restCount)), value: money(restUsd) })
-              : null
+
           ]
         })
       })
