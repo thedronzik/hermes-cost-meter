@@ -17,7 +17,7 @@
  */
 
 import { atom, host, Popover, PopoverContent, PopoverTrigger, useValue } from '@hermes/plugin-sdk'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 const ID = 'hermes-cost-meter'
@@ -46,7 +46,7 @@ const LOCALES = {
   ru: {
     title: 'Расход сессии',
     session: 'Сессия (с открытия)',
-    sessionLifetime: 'Сессия (всего)',
+    sessionLifetime: 'Всего',
     today: 'Сегодня',
     prompt: 'Последний ответ',
     promptLive: 'Текущий ответ',
@@ -87,7 +87,7 @@ const LOCALES = {
   en: {
     title: 'Session spend',
     session: 'Session (since open)',
-    sessionLifetime: 'Session (total)',
+    sessionLifetime: 'Total',
     today: 'Today',
     prompt: 'Last answer',
     promptLive: 'Current answer',
@@ -128,7 +128,7 @@ const LOCALES = {
   zh: {
     title: '会话花费',
     session: '会话（自打开以来）',
-    sessionLifetime: '会话（总计）',
+    sessionLifetime: '总计',
     today: '今天',
     prompt: '上次回复',
     promptLive: '当前回复',
@@ -235,7 +235,11 @@ const CSS = `
 .ds-link:hover{background:var(--chrome-action-hover)}
 .ds-link-cabinet{margin-top:8px;padding:6px 8px;background:var(--chrome-action-hover);
   border:1px solid var(--ui-stroke-secondary);border-radius:6px;font-size:11px}
-.ds-cost-hist{margin-top:4px}
+.ds-cost-hist{margin-top:4px;max-height:161.5px;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:var(--ui-stroke-secondary) transparent}
+.ds-cost-hist::-webkit-scrollbar{width:6px}
+.ds-cost-hist::-webkit-scrollbar-thumb{background:var(--ui-stroke-secondary);border-radius:999px}
+.ds-cost-hist::-webkit-scrollbar-track{background:transparent}
 .ds-cost-hist-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px;
   padding-top:6px;border-top:1px solid var(--ui-stroke-secondary);font-size:10px;color:var(--ui-text-quaternary)}
 .ds-cost-hist-row{display:flex;justify-content:space-between;gap:8px;font-size:10px;line-height:17px;color:var(--ui-text-tertiary)}
@@ -450,7 +454,7 @@ function saveLedger(ctx, sid, ledger) {
   try {
     ctx.storage.set('ledger:' + sid, {
       last: ledger.last,
-        history: ledger.history.slice(-30)
+        history: ledger.history.slice(-50)
     })
   } catch {
     /* storage is best-effort */
@@ -509,7 +513,7 @@ function foldDelta(ctx, sid, usage, busy, model, rates, final = false) {
       if (answerCost > 0) {
         ledger.last = answerCost
         ledger.live = null
-        ledger.history = [...(ledger.history || []), { ts: Date.now(), usd: answerCost }].slice(-30)
+        ledger.history = [...(ledger.history || []), { ts: Date.now(), usd: answerCost }].slice(-50)
         saveLedger(ctx, sid, ledger)
       }
     } else {
@@ -533,7 +537,7 @@ function foldDelta(ctx, sid, usage, busy, model, rates, final = false) {
   if ((final || !busy) && ledger.live != null) {
     ledger.last = ledger.live
     ledger.live = null
-    ledger.history = [...(ledger.history || []), { ts: Date.now(), usd: ledger.last }].slice(-30)
+    ledger.history = [...(ledger.history || []), { ts: Date.now(), usd: ledger.last }].slice(-50)
     saveLedger(ctx, sid, ledger)
   }
 }
@@ -635,11 +639,20 @@ function useAccount(ctx, open) {
 function HistoryList({ items, limit }) {
   const t = useT()
   const rows = [...items].sort((a, b) => a.ts - b.ts).slice(-limit)
+  const listRef = useRef(null)
+  const tail = rows.length ? rows[rows.length - 1].ts : 0
+  // Pin to the newest row: on open and whenever a new answer lands. The list
+  // never hides the last call, even after the user scrolled up.
+  useEffect(() => {
+    const el = listRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [tail, rows.length])
   return jsxs('div', {
     children: [
       jsx('div', { className: 'ds-cost-hist-head', children: jsx('span', { children: t('history') }) }),
       jsx('div', {
         className: 'ds-cost-hist',
+        ref: listRef,
         children: rows.map((item, index) => {
           const peak = peakInfo(item.ts).isPeak
           return jsxs(
@@ -824,7 +837,7 @@ function CostChip({ ctx }) {
               ]
             }),
             lifetimeUsd == null ? jsx('div', { className: 'ds-cost-muted', children: t('lifetime') }) : null,
-            history.length ? jsx(HistoryList, { items: history, limit: 8 }) : jsx('div', { className: 'ds-cost-muted', children: t('none') })
+            history.length ? jsx(HistoryList, { items: history, limit: 50 }) : jsx('div', { className: 'ds-cost-muted', children: t('none') })
           ]
         })
       })

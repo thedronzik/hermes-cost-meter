@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.1 — 2026-12-06
+
+- Popover labels are short now: **Всего / Сегодня / Последний ответ** (`Total / Today / Last answer`).
+- **Session history scrolls.** It keeps the last 50 answers (was 30), shows at most 9.5 rows and is always pinned to the bottom — the newest call stays in view when the popover opens and when a new answer lands.
+
 ## 2.4.0 — 2026-12-06
 
 - **A `Сегодня` row in the spend popover**, between the session total and the last answer.
