@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.8 — 2026-12-06
+
+- Fixed the spend chip crashing (`Cannot access 'b' before initialization`) and being replaced by the plugin name: the call-count fallback read `b` before the token buckets were computed. `b` is now defined first.
+
 ## 2.4.7 — 2026-12-06
 
 - **History, `Последний ответ` and `Сегодня` now come from one arithmetic.** The history rows were the live ledger's own prices (Hermes off-peak, only turns the plugin watched); `Сегодня` was a separate backend model that also counted subagents — they could not agree. The backend now returns the session's per-answer list (`answers`) priced with the same call model, `Сегодня` counts the session's own answers, and the popover renders those rows. Sum of today's visible rows = `Сегодня`.

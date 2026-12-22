@@ -748,12 +748,12 @@ function CostChip({ ctx }) {
   // price for that answer, so only a session with no finished answer is «—».
   const summaryLast = summary?.session?.ok ? numberOrNull(summary.session.last_answer_usd) : null
   const promptCost = numberOrNull(ledger.last) != null ? numberOrNull(ledger.last) : summaryLast
+  const b = buckets(usage)
   const callsCount = usage
     ? String(b.calls)
     : summary?.session?.ok && summary.session.api_calls != null
       ? String(summary.session.api_calls)
       : t('empty')
-  const b = buckets(usage)
   // Rows come from the backend when it has them: same per-answer model as the
   // «Сегодня» row, so their sum matches it. The live ledger is only a fallback.
   const backendAnswers =
