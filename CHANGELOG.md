@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.5.2 — 2026-12-06
+
+- History rows spell out the count: `14:05 (6 ходов)` (ru, plural-aware: ход / хода / ходов; en `(6 turns)`; zh `(6 步)`).
+
 ## 2.5.1 — 2026-12-06
 
 - History rows read `14:05 (6)  ¥0.0034` — the call count sits in parentheses right after the prompt's stamp; the separate middle column is gone.

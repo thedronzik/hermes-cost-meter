@@ -72,6 +72,7 @@ const LOCALES = {
     cabinet: 'Кабинет DeepSeek',
     history: 'История сессии',
     callsShort: 'выз.',
+    turnsWord: n => { const m = Math.abs(n) % 100, d = m % 10; if (m >= 11 && m <= 14) return 'ходов'; if (d === 1) return 'ход'; if (d >= 2 && d <= 4) return 'хода'; return 'ходов' },
     daily: 'Расход по дням',
     week: 'За 7 дней',
     todayLower: 'сегодня',
@@ -114,6 +115,7 @@ const LOCALES = {
     cabinet: 'DeepSeek console',
     history: 'Session history',
     callsShort: 'calls',
+    turnsWord: n => (n === 1 ? 'turn' : 'turns'),
     daily: 'Spend by day',
     week: 'Last 7 days',
     todayLower: 'today',
@@ -156,6 +158,7 @@ const LOCALES = {
     cabinet: 'DeepSeek 控制台',
     history: '会话历史',
     callsShort: '次调用',
+    turnsWord: () => '步',
     daily: '按天花费',
     week: '近 7 天',
     todayLower: '今天',
@@ -667,7 +670,9 @@ function HistoryList({ items, limit }) {
               title: peak ? t('peak') : t('offPeak'),
               children: [
                 jsx('span', {
-                  children: item.calls ? `${historyStamp(item.ts, t)} (${item.calls})` : historyStamp(item.ts, t)
+                  children: item.calls
+                    ? `${historyStamp(item.ts, t)} (${item.calls} ${t('turnsWord', item.calls)})`
+                    : historyStamp(item.ts, t)
                 }),
                 jsx('span', { children: money(item.usd) })
               ]
