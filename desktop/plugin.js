@@ -247,7 +247,7 @@ const CSS = `
   padding-top:6px;border-top:1px solid var(--ui-stroke-secondary);font-size:10px;color:var(--ui-text-quaternary)}
 .ds-cost-hist-row{display:flex;justify-content:space-between;gap:8px;font-size:10px;line-height:17px;color:var(--ui-text-tertiary)}
 .ds-cost-hist-row>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-.ds-cost-hist-calls{flex-shrink:0;color:var(--ui-text-quaternary);font-variant-numeric:tabular-nums}
+
 .ds-cost-hist-row>span:last-child{flex-shrink:0;font-variant-numeric:tabular-nums;color:var(--ui-text-secondary)}
 .ds-cost-hist-row[data-peak=true]>span:last-child{color:var(--ui-warning,#d97706)}
 .ds-cost-hist-row[data-peak=false]>span:last-child{color:var(--ui-success,#22c55e)}
@@ -666,8 +666,9 @@ function HistoryList({ items, limit }) {
               'data-peak': peak ? 'true' : 'false',
               title: peak ? t('peak') : t('offPeak'),
               children: [
-                jsx('span', { children: historyStamp(item.ts, t) }),
-                item.calls ? jsx('span', { className: 'ds-cost-hist-calls', children: `${item.calls} ${t('callsShort')}` }) : null,
+                jsx('span', {
+                  children: item.calls ? `${historyStamp(item.ts, t)} (${item.calls})` : historyStamp(item.ts, t)
+                }),
                 jsx('span', { children: money(item.usd) })
               ]
             },

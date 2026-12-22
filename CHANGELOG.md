@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.5.1 — 2026-12-06
+
+- History rows read `14:05 (6)  ¥0.0034` — the call count sits in parentheses right after the prompt's stamp; the separate middle column is gone.
+
 ## 2.5.0 — 2026-12-06
 
 - **History is grouped by your prompt, not by model call.** Each row is one prompt: `Число/время` of the prompt, how many model calls it took, and the total price of all those calls. The backend builds `turns` (messages are split on `role = user`), so multi-step tool loops collapse into a single line; the sum of today's rows equals `Сегодня`.
