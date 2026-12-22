@@ -73,8 +73,8 @@ const LOCALES = {
     history: 'История сессии',
     daily: 'Расход по дням',
     week: 'За 7 дней',
-    today: 'сегодня',
-    approx: '≈ расход сессий, разложенный по дням по числу сообщений.',
+    todayLower: 'сегодня',
+    approx: '≈ оценка по вызовам: контекст по cache-read + ответ, ×2 в пиковые часы.',
     needBackend: 'Нужна серверная половина плагина — без неё данных нет.',
     settingsSub: 'Валюта, в которой считаются расходы и баланс.',
     fxNote: at => `Курс USD обновляется в фоне раз в 6 часов. Последнее обновление — ${at}.`,
@@ -114,8 +114,8 @@ const LOCALES = {
     history: 'Session history',
     daily: 'Spend by day',
     week: 'Last 7 days',
-    today: 'today',
-    approx: '≈ session spend split across days by message counts.',
+    todayLower: 'today',
+    approx: '≈ per-call estimate: context at cache-read + answer, ×2 in peak hours.',
     needBackend: 'Needs the plugin backend half — the data is unavailable without it.',
     settingsSub: 'The currency every spend and balance figure is shown in.',
     fxNote: at => `The USD rate refreshes in the background every 6 hours. Last update — ${at}.`,
@@ -155,7 +155,7 @@ const LOCALES = {
     history: '会话历史',
     daily: '按天花费',
     week: '近 7 天',
-    today: '今天',
+    todayLower: '今天',
     approx: '≈ 按消息数把会话花费分摊到每天。',
     needBackend: '需要插件后端，否则没有数据。',
     settingsSub: '花费和余额使用的货币。',
@@ -611,7 +611,7 @@ function dayLabel(date, t) {
   const value = new Date(date + 'T00:00:00')
   const startOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   const diff = Math.round((startOf(new Date()) - startOf(value)) / DAY_MS)
-  if (diff === 0) return t('today')
+  if (diff === 0) return t('todayLower')
   if (diff === 1) return t('yesterday')
   return value.toLocaleDateString([], { weekday: 'short' })
 }
@@ -881,7 +881,7 @@ function PeakChip({ ctx }) {
                         'div',
                         {
                           className: 'ds-day',
-                          'data-today': dayLabel(day.date, t) === t('today') ? 'true' : 'false',
+                          'data-today': dayLabel(day.date, t) === t('todayLower') ? 'true' : 'false',
                           title: money(day.usd),
                           children: [
                             jsx('span', { children: dayLabel(day.date, t) }),

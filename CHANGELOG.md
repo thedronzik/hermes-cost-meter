@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.3 — 2026-12-06
+
+- Fixed the `Сегодня` label rendering lowercase: the day-list key `today` (lowercase, for the bar rows) was declared twice in the same locale object and overwrote the row label. The day-list key is now `todayLower`; the popover row is `Сегодня` again.
+- The "≈" note under the daily block now describes the per-call model instead of the old message-count split.
+
 ## 2.4.2 — 2026-12-06
 
 - **The session popover is now strictly about the current session.** `Сегодня` was key-wide (all sessions); it is now this session's own spend for today, including its subagents (`today_usd` from `/summary`, same call model as the daily block). The `Токены` row is gone.
