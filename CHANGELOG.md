@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.4 — 2026-12-06
+
+- The answer row keeps one label, `Последний ответ`, whether or not a turn is running. While streaming, the same row just shows the running amount.
+
 ## 2.4.3 — 2026-12-06
 
 - Fixed the `Сегодня` label rendering lowercase: the day-list key `today` (lowercase, for the bar rows) was declared twice in the same locale object and overwrote the row label. The day-list key is now `todayLower`; the popover row is `Сегодня` again.

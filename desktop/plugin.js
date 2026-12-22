@@ -780,7 +780,7 @@ function CostChip({ ctx }) {
               ? jsx(Row, { label: `${t('subagents')} · ${subagents.sessions}`, value: money(subagents.cost_usd) })
               : null,
             jsx(Row, { label: t('today'), value: money(todayUsd) }),
-            jsx(Row, { label: busy ? t('promptLive') : t('prompt'), value: money(promptCost), big: true }),
+            jsx(Row, { label: t('prompt'), value: money(promptCost), big: true }),
             jsx(Row, { label: t('calls'), value: usage ? String(b.calls) : t('empty') }),
             jsx('div', { className: 'ds-cost-muted', children: t('estimate') }),
             jsxs('div', {
