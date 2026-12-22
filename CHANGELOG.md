@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.5 — 2026-12-06
+
+- `Последний ответ` keeps the last finished answer's price while a new turn is streaming instead of showing `—` (the streaming live value is still tracked internally for the ledger, just not displayed in that row). An empty `—` now means only that the session has no finished answer yet.
+
 ## 2.4.4 — 2026-12-06
 
 - The answer row keeps one label, `Последний ответ`, whether or not a turn is running. While streaming, the same row just shows the running amount.

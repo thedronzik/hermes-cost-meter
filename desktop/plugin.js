@@ -739,7 +739,9 @@ function CostChip({ ctx }) {
     : null
   const subagents = summary?.session?.ok ? summary.session.subagents : null
   const sessionCost = lifetimeUsd != null ? lifetimeUsd : rates && ledger.lastSnap ? ledger.priced : null
-  const promptCost = rates ? (busy ? numberOrNull(ledger.live) : numberOrNull(ledger.last)) : null
+  // «Последний ответ» is the last answer that actually finished: keep showing
+  // it while a new turn streams. Only a session with no finished answer is «—».
+  const promptCost = rates ? numberOrNull(ledger.last) : null
   const b = buckets(usage)
   const history = ledger.history || []
 
