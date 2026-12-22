@@ -740,8 +740,16 @@ function CostChip({ ctx }) {
   const subagents = summary?.session?.ok ? summary.session.subagents : null
   const sessionCost = lifetimeUsd != null ? lifetimeUsd : rates && ledger.lastSnap ? ledger.priced : null
   // «Последний ответ» is the last answer that actually finished: keep showing
-  // it while a new turn streams. Only a session with no finished answer is «—».
-  const promptCost = rates ? numberOrNull(ledger.last) : null
+  // it while a new turn streams. When the live ledger never saw this session
+  // (opened later, or the plugin was restarted), fall back to the backend's
+  // price for that answer, so only a session with no finished answer is «—».
+  const summaryLast = summary?.session?.ok ? numberOrNull(summary.session.last_answer_usd) : null
+  const promptCost = numberOrNull(ledger.last) != null ? numberOrNull(ledger.last) : summaryLast
+  const callsCount = usage
+    ? String(b.calls)
+    : summary?.session?.ok && summary.session.api_calls != null
+      ? String(summary.session.api_calls)
+      : t('empty')
   const b = buckets(usage)
   const history = ledger.history || []
 
@@ -783,7 +791,7 @@ function CostChip({ ctx }) {
               : null,
             jsx(Row, { label: t('today'), value: money(todayUsd) }),
             jsx(Row, { label: t('prompt'), value: money(promptCost), big: true }),
-            jsx(Row, { label: t('calls'), value: usage ? String(b.calls) : t('empty') }),
+            jsx(Row, { label: t('calls'), value: callsCount }),
             jsx('div', { className: 'ds-cost-muted', children: t('estimate') }),
             jsxs('div', {
               className: 'ds-cost-row',

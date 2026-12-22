@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.6 — 2026-12-06
+
+- **Opening an older session no longer shows empty `Вызовы` / `Последний ответ`.** The live ledger only knows turns the desktop plugin watched, so a session opened later (or after a restart) had nothing. The popover now falls back to `/summary`: `api_calls` for the call count, and a new `last_answer_usd` — the price of the last finished answer, rebuilt from the messages with the same call model as the daily block.
+
 ## 2.4.5 — 2026-12-06
 
 - `Последний ответ` keeps the last finished answer's price while a new turn is streaming instead of showing `—` (the streaming live value is still tracked internally for the ledger, just not displayed in that row). An empty `—` now means only that the session has no finished answer yet.

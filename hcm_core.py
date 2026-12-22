@@ -222,6 +222,12 @@ def session_cost(session_id: str) -> dict[str, Any]:
         payload["today_usd"] = _session_today_usd(database, session_id)
     except sqlite3.Error:
         payload["today_usd"] = None
+    try:
+        last = _session_last_answer(database, session_id)
+    except sqlite3.Error:
+        last = None
+    payload["last_answer_usd"] = last["usd"] if last else None
+    payload["last_answer_at"] = last["ts"] if last else None
     return payload
 
 
@@ -296,6 +302,39 @@ def _session_today_usd(database: Path, session_id: str) -> float | None:
                         total += _message_cost(context, size, rates, float(stamp))
                 context += size
         return round(total, 6) if modelled else None
+    finally:
+        connection.close()
+
+
+def _session_last_answer(database: Path, session_id: str) -> dict[str, Any] | None:
+    """Price of the session's last finished answer, from the same call model.
+
+    The live ledger only knows answers the desktop plugin happened to watch, so
+    an older session (or one opened after a restart) had nothing to show; this
+    fills the gap straight from ``state.db``.
+    """
+    connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=3)
+    try:
+        row = connection.execute("SELECT model FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        if not row:
+            return None
+        rates = _rates_for(row[0])
+        if rates is None:
+            return None
+        messages = connection.execute(
+            "SELECT role, COALESCE(length(content), 0) + COALESCE(length(reasoning), 0) "
+            "+ COALESCE(length(reasoning_content), 0) + COALESCE(length(tool_calls), 0), timestamp "
+            "FROM messages WHERE session_id = ? ORDER BY id",
+            (session_id,),
+        ).fetchall()
+        context = 0
+        last: dict[str, Any] | None = None
+        for role, size, stamp in messages:
+            size = int(size or 0)
+            if role == "assistant" and stamp and size > 0:
+                last = {"usd": round(_message_cost(context, size, rates, float(stamp)), 8), "ts": float(stamp)}
+            context += size
+        return last
     finally:
         connection.close()
 
