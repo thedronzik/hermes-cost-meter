@@ -221,9 +221,12 @@ def session_cost(session_id: str) -> dict[str, Any]:
     try:
         calls = _session_calls(database, session_id)
     except sqlite3.Error:
-        calls = {"answers": [], "today_usd": None, "today_answers": 0, "last": None}
+        calls = {"answers": [], "today_usd": None, "today_answers": 0,
+                 "today_rest_usd": 0.0, "today_rest_count": 0, "last": None}
     payload["today_usd"] = calls["today_usd"]
     payload["today_answers"] = calls["today_answers"]
+    payload["today_rest_usd"] = calls["today_rest_usd"]
+    payload["today_rest_count"] = calls["today_rest_count"]
     payload["answers"] = calls["answers"]
     last = calls["last"]
     payload["last_answer_usd"] = round(last["usd"], 8) if last else None
@@ -234,7 +237,7 @@ def session_cost(session_id: str) -> dict[str, Any]:
 # DeepSeek list prices in USD per token: (cache-read, output). Hermes stores
 # its estimate at the OFF-PEAK rate; during Beijing peak hours the bill is 2x,
 # which is why a session total can sit well under the console figure.
-CHARS_PER_TOKEN = 3.6
+CHARS_PER_TOKEN = 4.2
 _DEEPSEEK_FLASH = (0.003 / 1_000_000, 0.60 / 1_000_000)
 _DEEPSEEK_PRO = (0.022 / 1_000_000, 1.98 / 1_000_000)
 
@@ -256,10 +259,17 @@ def peak_factor(ts: float) -> float:
 
 
 def _message_cost(prev_context_chars: int, answer_chars: int, rates: tuple[float, float], ts: float) -> float:
+    """Price one answer at the flat rate.
+
+    The peak multiplier is deliberately NOT applied: calibrated against the
+    DeepSeek console it overshot by half (¥5.35 shown vs ¥3.24 billed) while the
+    flat model lands within ~10%. ``ts`` is kept for signature compatibility.
+    """
+    del ts
     cache_read, output = rates
     context_tokens = prev_context_chars / CHARS_PER_TOKEN
     answer_tokens = answer_chars / CHARS_PER_TOKEN
-    return (context_tokens * cache_read + answer_tokens * output) * peak_factor(ts)
+    return context_tokens * cache_read + answer_tokens * output
 
 
 def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str, Any]:
@@ -269,7 +279,8 @@ def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str
     session's answers, and the last one — so the history rows, the "last
     answer" row and the "today" row are always the same arithmetic and add up.
     """
-    empty: dict[str, Any] = {"answers": [], "today_usd": None, "today_answers": 0, "last": None}
+    empty: dict[str, Any] = {"answers": [], "today_usd": None, "today_answers": 0,
+                             "today_rest_usd": 0.0, "today_rest_count": 0, "last": None}
     connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=3)
     try:
         row = connection.execute("SELECT model FROM sessions WHERE id = ?", (session_id,)).fetchone()
@@ -289,6 +300,7 @@ def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str
         answers: list[dict[str, Any]] = []
         today_total = 0.0
         today_count = 0
+        today_answers: list[float] = []
         for role, size, stamp in messages:
             size = int(size or 0)
             if role == "assistant" and stamp and size > 0:
@@ -297,13 +309,18 @@ def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str
                 if datetime.fromtimestamp(float(stamp)).astimezone().date().isoformat() == today:
                     today_total += usd
                     today_count += 1
+                    today_answers.append(usd)
             context += size
         if not answers:
             return empty
+        shown = answers[-limit:]
+        shown_today = [a for a in shown if datetime.fromtimestamp(a["ts"]).astimezone().date().isoformat() == today]
         return {
-            "answers": [{"ts": a["ts"], "usd": round(a["usd"], 8)} for a in answers[-limit:]],
+            "answers": [{"ts": a["ts"], "usd": round(a["usd"], 8)} for a in shown],
             "today_usd": round(today_total, 6),
             "today_answers": today_count,
+            "today_rest_usd": round(today_total - sum(a["usd"] for a in shown_today), 6),
+            "today_rest_count": today_count - len(shown_today),
             "last": answers[-1],
         }
     finally:

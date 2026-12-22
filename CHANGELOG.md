@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.9 — 2026-12-06
+
+- **Calibrated against the console.** The peak ×2 multiplier is gone (it made the key total ¥5.35 against ¥3.24 billed) and the chars-per-token factor moved 3.6 → 4.2 (calibrated on single-day sessions against Hermes' own token counts). Key-wide today now reads ≈¥3.6–3.7 vs the console's ¥3.24.
+- **The history adds up to `Сегодня`.** When a day has more than 50 answers, the rows alone can't sum to the day's total, so the popover shows one extra line — `Ещё N ответов сегодня` with their money — under the list. `visible rows + that line = Сегодня`.
+
 ## 2.4.8 — 2026-12-06
 
 - Fixed the spend chip crashing (`Cannot access 'b' before initialization`) and being replaced by the plugin name: the call-count fallback read `b` before the token buckets were computed. `b` is now defined first.

@@ -71,11 +71,11 @@ const LOCALES = {
     localNote: 'В пиковые часы тариф ×2.',
     cabinet: 'Кабинет DeepSeek',
     history: 'История сессии',
-    histCapped: 'Показаны последние 50 ответов; сегодня их {n}.',
+    histRest: 'Ещё {n} ответов сегодня (не поместились в 50)',
     daily: 'Расход по дням',
     week: 'За 7 дней',
     todayLower: 'сегодня',
-    approx: '≈ оценка по вызовам: контекст по cache-read + ответ, ×2 в пиковые часы.',
+    approx: '≈ оценка по вызовам: контекст по cache-read + ответ, плоский тариф.',
     needBackend: 'Нужна серверная половина плагина — без неё данных нет.',
     settingsSub: 'Валюта, в которой считаются расходы и баланс.',
     fxNote: at => `Курс USD обновляется в фоне раз в 6 часов. Последнее обновление — ${at}.`,
@@ -113,11 +113,11 @@ const LOCALES = {
     localNote: 'Peak hours are billed at ×2.',
     cabinet: 'DeepSeek console',
     history: 'Session history',
-    histCapped: 'Showing the last 50 answers; {n} today.',
+    histRest: '{n} more answers today (beyond the last 50)',
     daily: 'Spend by day',
     week: 'Last 7 days',
     todayLower: 'today',
-    approx: '≈ per-call estimate: context at cache-read + answer, ×2 in peak hours.',
+    approx: '≈ per-call estimate: context at cache-read + answer, flat rate.',
     needBackend: 'Needs the plugin backend half — the data is unavailable without it.',
     settingsSub: 'The currency every spend and balance figure is shown in.',
     fxNote: at => `The USD rate refreshes in the background every 6 hours. Last update — ${at}.`,
@@ -155,7 +155,7 @@ const LOCALES = {
     localNote: '高峰时段价格 ×2。',
     cabinet: 'DeepSeek 控制台',
     history: '会话历史',
-    histCapped: '仅显示最近 50 条回复，今天共 {n} 条。',
+    histRest: '今天另有 {n} 条回复（超出最近 50 条）',
     daily: '按天花费',
     week: '近 7 天',
     todayLower: '今天',
@@ -764,8 +764,9 @@ function CostChip({ ctx }) {
   const shownToday = backendAnswers
     ? history.filter(a => new Date(a.ts).toDateString() === new Date().toDateString()).length
     : null
-  const todayAnswers = summary?.session?.ok ? Number(summary.session.today_answers) || 0 : 0
-  const historyCapped = shownToday != null && todayAnswers > shownToday
+  const restCount = summary?.session?.ok ? Number(summary.session.today_rest_count) || 0 : 0
+  const restUsd = summary?.session?.ok ? numberOrNull(summary.session.today_rest_usd) : null
+  const historyRest = restCount > 0 && restUsd != null
 
   const chip = jsxs('button', {
     type: 'button',
@@ -834,8 +835,8 @@ function CostChip({ ctx }) {
             }),
             lifetimeUsd == null ? jsx('div', { className: 'ds-cost-muted', children: t('lifetime') }) : null,
             history.length ? jsx(HistoryList, { items: history, limit: 50 }) : jsx('div', { className: 'ds-cost-muted', children: t('none') }),
-            historyCapped
-              ? jsx('div', { className: 'ds-cost-muted', children: t('histCapped').replace('{n}', String(todayAnswers)) })
+            historyRest
+              ? jsx(Row, { label: t('histRest').replace('{n}', String(restCount)), value: money(restUsd) })
               : null
           ]
         })
