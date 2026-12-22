@@ -221,9 +221,10 @@ def session_cost(session_id: str) -> dict[str, Any]:
     try:
         turns = _session_turns(database, session_id)
     except sqlite3.Error:
-        turns = {"turns": [], "today_usd": None, "last_prompt": None}
+        turns = {"turns": [], "prompts": 0, "today_usd": None, "last_prompt": None}
     payload["today_usd"] = turns["today_usd"]
     payload["turns"] = turns["turns"]
+    payload["prompts"] = turns["prompts"]
     last = turns["last_prompt"]
     payload["last_prompt_usd"] = round(last["usd"], 8) if last else None
     payload["last_prompt_at"] = last["ts"] if last else None
@@ -277,7 +278,7 @@ def _session_turns(database: Path, session_id: str, limit: int = 50) -> dict[str
     flat rate). ``today_usd`` is the sum of today's turns, so the history rows
     and the "today" row are the same arithmetic.
     """
-    empty: dict[str, Any] = {"turns": [], "today_usd": None, "last_prompt": None}
+    empty: dict[str, Any] = {"turns": [], "prompts": 0, "today_usd": None, "last_prompt": None}
     connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=3)
     try:
         row = connection.execute("SELECT model FROM sessions WHERE id = ?", (session_id,)).fetchone()
@@ -320,6 +321,7 @@ def _session_turns(database: Path, session_id: str, limit: int = 50) -> dict[str
         shown = turns[-limit:]
         return {
             "turns": [{"ts": t["ts"], "calls": t["calls"], "usd": round(t["usd"], 8)} for t in shown],
+            "prompts": len(turns),
             "today_usd": round(today_total, 6),
             "last_prompt": shown[-1],
         }

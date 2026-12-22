@@ -53,7 +53,7 @@ const LOCALES = {
     input: 'вход',
     cacheRead: 'кэш',
     output: 'выход',
-    calls: 'Вызовов API',
+    prompts: 'Промтов',
     none: 'Пока нет данных — отправьте сообщение.',
     empty: '—',
     estimate: '≈ оценка по токенам, тариф DeepSeek.',
@@ -95,7 +95,7 @@ const LOCALES = {
     input: 'input',
     cacheRead: 'cache',
     output: 'output',
-    calls: 'API calls',
+    prompts: 'Prompts',
     none: 'No data yet — send a message.',
     empty: '—',
     estimate: '≈ estimated from tokens at DeepSeek rates.',
@@ -137,7 +137,7 @@ const LOCALES = {
     input: '输入',
     cacheRead: '缓存',
     output: '输出',
-    calls: 'API 调用',
+    prompts: '提问数',
     none: '暂无数据 — 发送消息后显示。',
     empty: '—',
     estimate: '≈ 按 token 与 DeepSeek 价位估算。',
@@ -760,10 +760,10 @@ function CostChip({ ctx }) {
   const lastPromptUsd = backend ? numberOrNull(backend.last_prompt_usd) : numberOrNull(ledger.last)
   const subagents = backend ? backend.subagents : null
   const tokenBuckets = buckets(usage)
-  const apiCallsLabel = backend && backend.api_calls != null
-    ? String(backend.api_calls)
-    : usage
-      ? String(tokenBuckets.calls)
+  const promptsLabel = backend && backend.prompts != null
+    ? String(backend.prompts)
+    : ledger.history?.length
+      ? String(ledger.history.length)
       : t('empty')
   const historyRows = backend && Array.isArray(backend.turns) && backend.turns.length
     ? backend.turns.map(turn => ({ ts: Number(turn.ts) * 1000, usd: turn.usd, calls: Number(turn.calls) || 0 }))
@@ -807,7 +807,7 @@ function CostChip({ ctx }) {
               : null,
             jsx(Row, { label: t('today'), value: money(todayUsd) }),
             jsx(Row, { label: t('prompt'), value: money(lastPromptUsd), big: true }),
-            jsx(Row, { label: t('calls'), value: apiCallsLabel }),
+            jsx(Row, { label: t('prompts'), value: promptsLabel }),
             jsx('div', { className: 'ds-cost-muted', children: t('estimate') }),
             jsxs('div', {
               className: 'ds-cost-row',

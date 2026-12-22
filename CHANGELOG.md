@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.1 — 2026-12-06
+
+- Popover row `Вызовов API` → **`Промтов`** (en `Prompts`, zh `提问数`), and the number is now the count of the session's user prompts (`prompts` from `/summary`, i.e. the same turns the history lists — `api_call_count` is no longer shown).
+
 ## 2.6.0 — 2026-12-06
 
 - **`Последний ответ` → `Последний промт`** (en `Last prompt`, zh `上次提问`), and it now means exactly what its name says: the last user prompt's turn — every model call it took, summed — i.e. the last row of the history list. Before, the chip showed the live ledger's price of a *single* answer while history showed the whole prompt, so the two could differ by an order of magnitude (¥0.026 vs ¥1.57).
