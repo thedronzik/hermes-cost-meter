@@ -706,29 +706,6 @@ function useSummary(ctx, sid, open) {
   return summary
 }
 
-/** Today's spend across every session, fetched when the popover opens. */
-function useToday(ctx, open) {
-  const [usd, setUsd] = useState(null)
-  useEffect(() => {
-    if (!ctx.rest || !open) return undefined
-    let alive = true
-    ctx
-      .rest('/daily?days=1')
-      .then(data => {
-        if (!alive) return
-        const last = data?.ok && Array.isArray(data.days) ? data.days[data.days.length - 1] : null
-        setUsd(numberOrNull(last?.usd))
-      })
-      .catch(() => {
-        if (alive) setUsd(null)
-      })
-    return () => {
-      alive = false
-    }
-  }, [open])
-  return usd
-}
-
 /** Balance arrives in its own currency (CNY on DeepSeek); bring it to USD. */
 function balanceUsd(balance) {
   const total = Number(balance?.total)
@@ -754,7 +731,8 @@ function CostChip({ ctx }) {
   const [open, setOpen] = useState(false)
   const { busy, usage, model, tier, rates, ledger, sid } = useCostState(ctx)
   const summary = useSummary(ctx, sid, open)
-  const todayUsd = useToday(ctx, open)
+  // The session panel is strictly about THIS session: today's figure is its own.
+  const todayUsd = summary?.session?.ok ? numberOrNull(summary.session.today_usd) : null
 
   const lifetimeUsd = summary?.session?.ok
     ? numberOrNull(summary.session.cost_usd != null ? summary.session.cost_usd : summary.session.estimated_cost_usd)
@@ -803,12 +781,6 @@ function CostChip({ ctx }) {
               : null,
             jsx(Row, { label: t('today'), value: money(todayUsd) }),
             jsx(Row, { label: busy ? t('promptLive') : t('prompt'), value: money(promptCost), big: true }),
-            jsx(Row, {
-              label: t('tokens'),
-              value: usage
-                ? `${compact(b.input)} ${t('input')} · ${compact(b.cacheRead)} ${t('cacheRead')} · ${compact(b.output)} ${t('output')}`
-                : t('empty')
-            }),
             jsx(Row, { label: t('calls'), value: usage ? String(b.calls) : t('empty') }),
             jsx('div', { className: 'ds-cost-muted', children: t('estimate') }),
             jsxs('div', {

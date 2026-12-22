@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.2 — 2026-12-06
+
+- **The session popover is now strictly about the current session.** `Сегодня` was key-wide (all sessions); it is now this session's own spend for today, including its subagents (`today_usd` from `/summary`, same call model as the daily block). The `Токены` row is gone.
+- The off-peak popover keeps the key-wide view: next window, timer, spend by day, week total, balance.
+
 ## 2.4.1 — 2026-12-06
 
 - Popover labels are short now: **Всего / Сегодня / Последний ответ** (`Total / Today / Last answer`).

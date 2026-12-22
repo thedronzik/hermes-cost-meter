@@ -218,6 +218,10 @@ def session_cost(session_id: str) -> dict[str, Any]:
         "api_calls": int(sub_calls or 0),
     }
     payload["cost_usd"] = payload["own_cost_usd"] + payload["subagents"]["cost_usd"]
+    try:
+        payload["today_usd"] = _session_today_usd(database, session_id)
+    except sqlite3.Error:
+        payload["today_usd"] = None
     return payload
 
 
@@ -250,6 +254,50 @@ def _message_cost(prev_context_chars: int, answer_chars: int, rates: tuple[float
     context_tokens = prev_context_chars / CHARS_PER_TOKEN
     answer_tokens = answer_chars / CHARS_PER_TOKEN
     return (context_tokens * cache_read + answer_tokens * output) * peak_factor(ts)
+
+
+def _session_today_usd(database: Path, session_id: str) -> float | None:
+    """Spend of one session (with its subagents) during the local day so far.
+
+    Same call model as :func:`daily_spend`: context at the cache-read rate plus
+    the answer at the output rate, doubled inside DeepSeek's peak window.
+    Returns ``None`` when nothing about the session can be modelled.
+    """
+    today = datetime.now().astimezone().date().isoformat()
+    connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=3)
+    try:
+        members = connection.execute(
+            "WITH RECURSIVE tree(id) AS ("
+            "  SELECT id FROM sessions WHERE id = ?"
+            "  UNION"
+            "  SELECT s.id FROM sessions s JOIN tree t ON s.parent_session_id = t.id"
+            ") SELECT s.id, s.model FROM sessions s WHERE s.id IN (SELECT id FROM tree)",
+            (session_id,),
+        ).fetchall()
+        total = 0.0
+        modelled = False
+        for member_id, model in members:
+            rates = _rates_for(model)
+            if rates is None:
+                continue
+            modelled = True
+            messages = connection.execute(
+                "SELECT role, COALESCE(length(content), 0) + COALESCE(length(reasoning), 0) "
+                "+ COALESCE(length(reasoning_content), 0) + COALESCE(length(tool_calls), 0), timestamp "
+                "FROM messages WHERE session_id = ? ORDER BY id",
+                (member_id,),
+            ).fetchall()
+            context = 0
+            for role, size, stamp in messages:
+                size = int(size or 0)
+                if role == "assistant" and stamp:
+                    day = datetime.fromtimestamp(float(stamp)).astimezone().date().isoformat()
+                    if day == today:
+                        total += _message_cost(context, size, rates, float(stamp))
+                context += size
+        return round(total, 6) if modelled else None
+    finally:
+        connection.close()
 
 
 def daily_spend(days: int = 7) -> dict[str, Any]:
