@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.7 — 2026-12-06
+
+- **History, `Последний ответ` and `Сегодня` now come from one arithmetic.** The history rows were the live ledger's own prices (Hermes off-peak, only turns the plugin watched); `Сегодня` was a separate backend model that also counted subagents — they could not agree. The backend now returns the session's per-answer list (`answers`) priced with the same call model, `Сегодня` counts the session's own answers, and the popover renders those rows. Sum of today's visible rows = `Сегодня`.
+- With more than 50 answers in a day only the last 50 are listed; a note under history says how many there are today (`today_answers`).
+- `Вызовы` stays the number of API requests in `state.db` (`api_call_count`) — one answer can be several requests, so it is not the number of history rows.
+
 ## 2.4.6 — 2026-12-06
 
 - **Opening an older session no longer shows empty `Вызовы` / `Последний ответ`.** The live ledger only knows turns the desktop plugin watched, so a session opened later (or after a restart) had nothing. The popover now falls back to `/summary`: `api_calls` for the call count, and a new `last_answer_usd` — the price of the last finished answer, rebuilt from the messages with the same call model as the daily block.

@@ -219,14 +219,14 @@ def session_cost(session_id: str) -> dict[str, Any]:
     }
     payload["cost_usd"] = payload["own_cost_usd"] + payload["subagents"]["cost_usd"]
     try:
-        payload["today_usd"] = _session_today_usd(database, session_id)
+        calls = _session_calls(database, session_id)
     except sqlite3.Error:
-        payload["today_usd"] = None
-    try:
-        last = _session_last_answer(database, session_id)
-    except sqlite3.Error:
-        last = None
-    payload["last_answer_usd"] = last["usd"] if last else None
+        calls = {"answers": [], "today_usd": None, "today_answers": 0, "last": None}
+    payload["today_usd"] = calls["today_usd"]
+    payload["today_answers"] = calls["today_answers"]
+    payload["answers"] = calls["answers"]
+    last = calls["last"]
+    payload["last_answer_usd"] = round(last["usd"], 8) if last else None
     payload["last_answer_at"] = last["ts"] if last else None
     return payload
 
@@ -262,65 +262,23 @@ def _message_cost(prev_context_chars: int, answer_chars: int, rates: tuple[float
     return (context_tokens * cache_read + answer_tokens * output) * peak_factor(ts)
 
 
-def _session_today_usd(database: Path, session_id: str) -> float | None:
-    """Spend of one session (with its subagents) during the local day so far.
+def _session_calls(database: Path, session_id: str, limit: int = 50) -> dict[str, Any]:
+    """One scan over the session's own messages, priced with the call model.
 
-    Same call model as :func:`daily_spend`: context at the cache-read rate plus
-    the answer at the output rate, doubled inside DeepSeek's peak window.
-    Returns ``None`` when nothing about the session can be modelled.
+    Returns the last ``limit`` finished answers, today's total over ALL of the
+    session's answers, and the last one — so the history rows, the "last
+    answer" row and the "today" row are always the same arithmetic and add up.
     """
-    today = datetime.now().astimezone().date().isoformat()
-    connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=3)
-    try:
-        members = connection.execute(
-            "WITH RECURSIVE tree(id) AS ("
-            "  SELECT id FROM sessions WHERE id = ?"
-            "  UNION"
-            "  SELECT s.id FROM sessions s JOIN tree t ON s.parent_session_id = t.id"
-            ") SELECT s.id, s.model FROM sessions s WHERE s.id IN (SELECT id FROM tree)",
-            (session_id,),
-        ).fetchall()
-        total = 0.0
-        modelled = False
-        for member_id, model in members:
-            rates = _rates_for(model)
-            if rates is None:
-                continue
-            modelled = True
-            messages = connection.execute(
-                "SELECT role, COALESCE(length(content), 0) + COALESCE(length(reasoning), 0) "
-                "+ COALESCE(length(reasoning_content), 0) + COALESCE(length(tool_calls), 0), timestamp "
-                "FROM messages WHERE session_id = ? ORDER BY id",
-                (member_id,),
-            ).fetchall()
-            context = 0
-            for role, size, stamp in messages:
-                size = int(size or 0)
-                if role == "assistant" and stamp:
-                    day = datetime.fromtimestamp(float(stamp)).astimezone().date().isoformat()
-                    if day == today:
-                        total += _message_cost(context, size, rates, float(stamp))
-                context += size
-        return round(total, 6) if modelled else None
-    finally:
-        connection.close()
-
-
-def _session_last_answer(database: Path, session_id: str) -> dict[str, Any] | None:
-    """Price of the session's last finished answer, from the same call model.
-
-    The live ledger only knows answers the desktop plugin happened to watch, so
-    an older session (or one opened after a restart) had nothing to show; this
-    fills the gap straight from ``state.db``.
-    """
+    empty: dict[str, Any] = {"answers": [], "today_usd": None, "today_answers": 0, "last": None}
     connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True, timeout=3)
     try:
         row = connection.execute("SELECT model FROM sessions WHERE id = ?", (session_id,)).fetchone()
         if not row:
-            return None
+            return empty
         rates = _rates_for(row[0])
         if rates is None:
-            return None
+            return empty
+        today = datetime.now().astimezone().date().isoformat()
         messages = connection.execute(
             "SELECT role, COALESCE(length(content), 0) + COALESCE(length(reasoning), 0) "
             "+ COALESCE(length(reasoning_content), 0) + COALESCE(length(tool_calls), 0), timestamp "
@@ -328,13 +286,26 @@ def _session_last_answer(database: Path, session_id: str) -> dict[str, Any] | No
             (session_id,),
         ).fetchall()
         context = 0
-        last: dict[str, Any] | None = None
+        answers: list[dict[str, Any]] = []
+        today_total = 0.0
+        today_count = 0
         for role, size, stamp in messages:
             size = int(size or 0)
             if role == "assistant" and stamp and size > 0:
-                last = {"usd": round(_message_cost(context, size, rates, float(stamp)), 8), "ts": float(stamp)}
+                usd = _message_cost(context, size, rates, float(stamp))
+                answers.append({"ts": float(stamp), "usd": usd})
+                if datetime.fromtimestamp(float(stamp)).astimezone().date().isoformat() == today:
+                    today_total += usd
+                    today_count += 1
             context += size
-        return last
+        if not answers:
+            return empty
+        return {
+            "answers": [{"ts": a["ts"], "usd": round(a["usd"], 8)} for a in answers[-limit:]],
+            "today_usd": round(today_total, 6),
+            "today_answers": today_count,
+            "last": answers[-1],
+        }
     finally:
         connection.close()
 

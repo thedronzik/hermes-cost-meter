@@ -71,6 +71,7 @@ const LOCALES = {
     localNote: 'В пиковые часы тариф ×2.',
     cabinet: 'Кабинет DeepSeek',
     history: 'История сессии',
+    histCapped: 'Показаны последние 50 ответов; сегодня их {n}.',
     daily: 'Расход по дням',
     week: 'За 7 дней',
     todayLower: 'сегодня',
@@ -112,6 +113,7 @@ const LOCALES = {
     localNote: 'Peak hours are billed at ×2.',
     cabinet: 'DeepSeek console',
     history: 'Session history',
+    histCapped: 'Showing the last 50 answers; {n} today.',
     daily: 'Spend by day',
     week: 'Last 7 days',
     todayLower: 'today',
@@ -153,6 +155,7 @@ const LOCALES = {
     localNote: '高峰时段价格 ×2。',
     cabinet: 'DeepSeek 控制台',
     history: '会话历史',
+    histCapped: '仅显示最近 50 条回复，今天共 {n} 条。',
     daily: '按天花费',
     week: '近 7 天',
     todayLower: '今天',
@@ -751,7 +754,18 @@ function CostChip({ ctx }) {
       ? String(summary.session.api_calls)
       : t('empty')
   const b = buckets(usage)
-  const history = ledger.history || []
+  // Rows come from the backend when it has them: same per-answer model as the
+  // «Сегодня» row, so their sum matches it. The live ledger is only a fallback.
+  const backendAnswers =
+    summary?.session?.ok && Array.isArray(summary.session.answers) && summary.session.answers.length
+      ? summary.session.answers.map(a => ({ ts: Number(a.ts) * 1000, usd: a.usd }))
+      : null
+  const history = backendAnswers || ledger.history || []
+  const shownToday = backendAnswers
+    ? history.filter(a => new Date(a.ts).toDateString() === new Date().toDateString()).length
+    : null
+  const todayAnswers = summary?.session?.ok ? Number(summary.session.today_answers) || 0 : 0
+  const historyCapped = shownToday != null && todayAnswers > shownToday
 
   const chip = jsxs('button', {
     type: 'button',
@@ -819,7 +833,10 @@ function CostChip({ ctx }) {
               ]
             }),
             lifetimeUsd == null ? jsx('div', { className: 'ds-cost-muted', children: t('lifetime') }) : null,
-            history.length ? jsx(HistoryList, { items: history, limit: 50 }) : jsx('div', { className: 'ds-cost-muted', children: t('none') })
+            history.length ? jsx(HistoryList, { items: history, limit: 50 }) : jsx('div', { className: 'ds-cost-muted', children: t('none') }),
+            historyCapped
+              ? jsx('div', { className: 'ds-cost-muted', children: t('histCapped').replace('{n}', String(todayAnswers)) })
+              : null
           ]
         })
       })
